@@ -1,3 +1,7 @@
 packages:
   - 'apps/desktop'
   - 'packages/*'
+# pnpm 11: Electron and esbuild download / prepare their binaries when they are installed
+allowBuilds:
+  electron: true
+  esbuild: true
