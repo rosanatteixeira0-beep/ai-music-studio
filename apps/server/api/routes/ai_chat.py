@@ -26,6 +26,8 @@ MIDI effects, notes and clips, effects, sends, automation, markers, the song gen
 To master songs in a folder: list_audio_files, then app_master_files with their paths and a style (ask for the style
 if the user gave none; the originals stay, the masters go to a "mastered" folder). A DJ set from whole songs (DJ page):
 app_dj_add_songs, app_dj_auto_order, app_dj_set_transition, app_dj_set_effects, app_dj_export; app_dj_get_set shows it.
+When the user asks for a demonstration or a tour of the app (also "show me what the app can do", "make a demo video"):
+app_demo. It shows every function with captions and records a video; tell the user where the video was saved.
 Answer in the user's language.
 """
 

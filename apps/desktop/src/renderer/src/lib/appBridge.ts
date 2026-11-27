@@ -755,6 +755,8 @@ const HANDLERS: Record<string, (a: Args) => unknown | Promise<unknown>> = {
     else if (act !== 'seek' && a.bar === undefined) throw new Error('action: play, stop, pause, start or seek (with bar)')
     return { done: act || 'seek', playing: eng.isPlaying(), positionBar: beatToBar(useAudioStore.getState().currentBeat) }
   },
+  // a tour of every page with captions, recorded as a video of the window (lib/demo.ts)
+  demo: async (a) => (await import('./demo')).runDemo(a, (name, args) => HANDLERS[name](args)),
   // master several songs with the Mastering page's assistant and chain (style profile, loudness target)
   master_files: async (a) => {
     const paths = (Array.isArray(a.paths) ? a.paths : [a.path]).map(String).filter(Boolean)

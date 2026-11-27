@@ -35,6 +35,7 @@ import { KaraokeExport } from './components/karaoke/KaraokeExport'
 import { watchHostDevice } from './audio/output'
 import { RackPanel } from './components/layout/RackPanel'
 import { DjView } from './components/dj/DjView'
+import { DemoOverlay } from './components/common/DemoOverlay'
 import { tr, trf } from './i18n/tr'
 
 // Hardware info fetched from backend
@@ -266,6 +267,7 @@ export default function App(): React.ReactElement {
       <UpdateToast />
       <Welcome />
       <BeatMatchCard />
+      <DemoOverlay />
       <QuantizeDialog />
       <AskTextDialog />
       <CloseGuard />

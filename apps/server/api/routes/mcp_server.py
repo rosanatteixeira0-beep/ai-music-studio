@@ -318,6 +318,9 @@ APP_TOOLS = [
     # transport
     _tool("app_set_bpm", "Set the tempo of the project open in the app", {"bpm": {"type": "number", "minimum": 20, "maximum": 300}}, ["bpm"]),
     _tool("app_transport", "Play, stop, pause, go to the start, or go to bar (seek)", {"action": {"type": "string", "enum": ["play", "stop", "pause", "start", "seek"]}, "bar": _N}, ["action"]),
+    # the app demo
+    _tool("app_demo", "Show the app: it walks through every page (Create music, Library, Studio with a short song, Piano Roll, Vocal Editor, AI Instruments, Mixer, Stem Splitter, Audio to MIDI, Mastering, DJ with a transition, AI Chat, Settings) with a caption that explains each function, and records it as a video of the app window with its sound (record, default true; saved as MP4 or WebM in Videos\\AI Music Studio). seconds: time per page (default 6); songs: audio files for the DJ part when the DJ page is empty. Takes about two minutes; Esc in the app stops it",
+          {"record": _B, "seconds": _N, "songs": {"type": "array", "items": _S}}),
     # several songs through the Mastering page's assistant and chain
     _tool("app_master_files", "Master several songs (paths; list_audio_files lists a folder) the way the Mastering page's assistant does: it measures each song against a style (techno, afro, trance, pop, hiphop, rock, soul, funk, acoustic, podcast), applies its proposals to the chain and brings the loudness to the style's target or to target (streaming -14, apple -16, loud -9, broadcast -23, podcast -16 LUFS) with a true-peak limiter. The originals stay as they are; the masters are saved as 24-bit WAV '<name> (master).wav' in outFolder (default: a folder 'mastered' next to the songs). Returns the loudness before and after and what was applied for each song",
           {"paths": {"type": "array", "items": _S}, "style": {"type": "string", "enum": ["techno", "afro", "trance", "pop", "hiphop", "rock", "soul", "funk", "acoustic", "podcast"]},
@@ -340,7 +343,7 @@ APP_TOOLS = [
 # commands that take longer than the default 30 s
 APP_TIMEOUTS = {"app_export_audio": 60.0, "app_sound_packs": 1800.0, "app_open_project": 120.0, "app_save_project": 120.0, "app_import_file": 300.0,
                 "app_plugin_params": 60.0, "app_set_plugin_param": 60.0, "app_set_effect": 60.0, "app_open_plugin": 60.0,
-                "app_dj_add_songs": 900.0, "app_master_files": 3600.0, "app_dj_export": 900.0, "app_dj_auto_order": 60.0}
+                "app_dj_add_songs": 900.0, "app_master_files": 3600.0, "app_demo": 1800.0, "app_dj_export": 900.0, "app_dj_auto_order": 60.0}
 MCP_TOOLS += APP_TOOLS
 
 # Simple in-memory project state for MCP

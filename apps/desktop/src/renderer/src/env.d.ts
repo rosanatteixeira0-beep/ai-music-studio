@@ -147,6 +147,10 @@ declare global {
         saveTemp: (bytes: Uint8Array, name: string) => Promise<string>
         showItem: (path: string) => Promise<void>
       }
+      demo: {
+        armCapture: () => Promise<boolean>
+        save: (bytes: Uint8Array) => Promise<{ path: string; mp4: boolean }>
+      }
       exporter: {
         saveDialog: (name: string, ext: 'wav' | 'mp3' | 'mid') => Promise<string | null>
         write: (path: string, bytes: Uint8Array) => Promise<void>

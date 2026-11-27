@@ -15,3 +15,9 @@ A music assistant for chords, lyrics, song structure, mixing tips and ideas, **t
 | **Local server** | free, on your PC | LM Studio, KoboldCpp or llama.cpp server (also through Vulkan on older AMD cards); choose its address |
 
 Each provider remembers its own model. Keys are stored locally in the app's data folder. Without a key everything else in the app works; only the chat needs one (or Ollama).
+
+## Demo video
+Ask the chat for a demonstration (*"faz uma demonstração da app"*, *"show me what the app can do"*): the app walks
+through every page with a caption for each function, plays a short song in the Studio and a transition on the DJ
+page, and records the window with its sound. The video lands in **Videos\AI Music Studio** (MP4 when ffmpeg is
+installed, WebM otherwise). **Esc** stops the demo. MCP clients use the tool `app_demo`.

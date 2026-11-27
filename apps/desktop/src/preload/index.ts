@@ -129,6 +129,11 @@ const api = {
     saveTemp: (bytes: Uint8Array, name: string) => ipcRenderer.invoke('files:save-temp', bytes, name),
     showItem: (path: string) => ipcRenderer.invoke('files:show-item', path)
   },
+  // the app demo records its own window (main/demo-capture.ts)
+  demo: {
+    armCapture: () => ipcRenderer.invoke('demo:capture-arm'),
+    save: (bytes: Uint8Array) => ipcRenderer.invoke('demo:save', bytes)
+  },
   exporter: {
     saveDialog: (name: string, ext: 'wav' | 'mp3' | 'mid') => ipcRenderer.invoke('export:save-dialog', name, ext),
     write: (path: string, bytes: Uint8Array) => ipcRenderer.invoke('export:write', path, bytes),

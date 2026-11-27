@@ -9,6 +9,7 @@ import { registerPluginHostHandlers, stopPluginHost } from './plugin-host'
 import { registerFreePluginHandlers } from './free-plugins'
 import { registerSoundPackHandlers } from './sound-pack'
 import { registerPluginPresetHandlers } from './plugin-presets'
+import { registerDemoCapture } from './demo-capture'
 
 let mainWindow: BrowserWindow | null = null
 // Closing the window first asks the page whether the project has unsaved changes (Save / Don't save / Cancel).
@@ -120,6 +121,7 @@ if (!app.requestSingleInstanceLock()) {
 
 app.whenReady().then(async () => {
   registerFileHandlers()
+  registerDemoCapture()
   electronApp.setAppUserModelId('com.aimusic.studio')
 
   // The default Electron menu owns accelerators such as Ctrl+M (minimize) and the Edit/View
