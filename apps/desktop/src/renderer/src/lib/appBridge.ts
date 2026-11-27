@@ -18,6 +18,7 @@ import { GENRES, generateSong, SECTION_LABEL, type Mode } from './songgen'
 import { DRUM_STYLES, BASS_STYLES, GUITAR_STYLES, drummer, bassist, guitarist, parseProgression, fillChords, detectChords, chordName,
   type DrumStyle, type BassStyle, type GuitarStyle, type BandNote } from './band'
 import { writeMidi } from './midiFile'
+import { djHandlers } from '../dj/bridge'
 import type { AutoParam, Clip, InsertFx, InsertType, Note, Track, TrackType, View } from '../types'
 
 type Args = Record<string, any>   // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -755,6 +756,8 @@ const HANDLERS: Record<string, (a: Args) => unknown | Promise<unknown>> = {
     return { done: act || 'seek', playing: eng.isPlaying(), positionBar: beatToBar(useAudioStore.getState().currentBeat) }
   },
 }
+// the DJ page's tools (app_dj_*)
+Object.assign(HANDLERS, djHandlers)
 
 let running = false
 /** starts asking the backend for work (once; keeps going while the window is open) */

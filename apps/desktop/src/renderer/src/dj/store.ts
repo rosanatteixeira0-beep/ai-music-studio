@@ -1,13 +1,21 @@
 // DJ page state: the songs (analysed, kept in memory), their order, the transitions the user changed, the master
 // tempo, and the live player. The player lives here (not in the component) so it keeps a single owner.
 import { create } from 'zustand'
-import { analyseTrack, applyAllin1, allin1Name, computeOut, deriveGrid, type DjTrack } from './analysis'
-import { autoOrder, defaultTrans, layout, masterChain, schedule, transKey, type Layout, type Trans } from './mix'
+import { analyseTrack, applyAllin1, allin1Name, computeOut, deriveGrid, STEMS, type DjFx, type DjTrack, type StemName } from './analysis'
+import { autoOrder, defaultTrans, layout, masterChain, schedule, transKey, type Curve, type Layout, type Trans } from './mix'
+import { api } from '../lib/api'
 import { loadBuffer, liveContext, isPlaying as studioPlaying, stop as stopStudio } from '../audio/engine'
 import { outputBus } from '../audio/output'
 import { tr, trf } from '../i18n/tr'
 
-interface Live { base: number; p: number; sources: AudioBufferSourceNode[]; nodes: AudioNode[] }
+interface Live { base: number; p: number; sources: AudioScheduledSourceNode[]; nodes: AudioNode[] }
+
+// remembered between sessions (like VirtualDJ's automix editor and rekordbox's Match): favourite pairs, and the
+// transition chosen for a pair of songs (by name), used again whenever the two follow each other
+const FAV_KEY = 'ams-dj-favourites', PAIR_KEY = 'ams-dj-pairs'
+const loadJson = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? '') as T } catch { return d } }
+const saveJson = (k: string, v: unknown): void => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* not saved */ } }
+const pairName = (a: DjTrack, b: DjTrack): string => `${a.name}\u2192${b.name}`
 
 interface DjState {
   tracks: DjTrack[]
@@ -16,6 +24,9 @@ interface DjState {
   masterBpm: number
   masterSet: boolean
   sync: boolean
+  curve: Curve
+  favs: string[]
+  pairs: Record<string, { type: Trans['type']; bars: number }>
   pos: number                 // play position on the mix timeline (seconds)
   playing: boolean
   busy: string | null         // what is being prepared right now (analysis, export)
@@ -33,6 +44,11 @@ interface DjState {
   shiftOut: (id: number, bars: number) => void
   resetPair: (id: number, key: string) => void
   setMessage: (m: string | null) => void
+  setCurve: (c: Curve) => void
+  toggleFav: (a: DjTrack, b: DjTrack) => void
+  moveAfter: (id: number, afterId: number) => void
+  setFx: (id: number, patch: Partial<DjFx>) => void
+  splitStems: (id: number) => Promise<void>
   play: (from?: number) => Promise<void>
   stop: () => void
   seek: (t: number) => void
@@ -62,7 +78,8 @@ export const useDj = create<DjState>((set, get) => {
   const replan = (): void => { if (get().playing) { const p = get().position(); get().stop(); void get().play(p) } }
 
   return {
-    tracks: [], order: [], trans: {}, masterBpm: 124, masterSet: false, sync: true,
+    tracks: [], order: [], trans: {}, masterBpm: 124, masterSet: false, sync: true, curve: 'rise',
+    favs: loadJson<string[]>(FAV_KEY, []), pairs: loadJson<Record<string, { type: Trans['type']; bars: number }>>(PAIR_KEY, {}),
     pos: 0, playing: false, busy: null, message: null, rev: 0,
 
     addPaths: async (paths) => {
@@ -120,7 +137,8 @@ export const useDj = create<DjState>((set, get) => {
     },
 
     sortAuto: () => {
-      set({ order: autoOrder(get().tracks), message: tr('Order suggested: neighbouring keys on the Camelot wheel, close tempos, rising energy.') })
+      const favs = new Set(get().favs)
+      set({ order: autoOrder(get().tracks, get().curve, (a, b) => favs.has(pairName(a, b))), message: tr('Order suggested: neighbouring keys on the Camelot wheel, close tempos, energy along the chosen curve, favourite pairs together.') })
       replan()
     },
 
@@ -139,7 +157,13 @@ export const useDj = create<DjState>((set, get) => {
     setTrans: (key, patch) => {
       const cur = get().trans[key]
       if (!cur) return
-      set({ trans: { ...get().trans, [key]: { ...cur, ...patch } } }); replan()
+      const next = { ...cur, ...patch, saved: true }
+      set({ trans: { ...get().trans, [key]: next } })
+      // remember the choice for this pair of songs (by name)
+      const [ia, ib] = key.split('-').map(Number)
+      const a = get().tracks.find((t) => t.id === ia), b = get().tracks.find((t) => t.id === ib)
+      if (a && b) { const pairs = { ...get().pairs, [pairName(a, b)]: { type: next.type, bars: next.bars } }; set({ pairs }); saveJson(PAIR_KEY, pairs) }
+      replan()
     },
 
     shiftOut: (id, bars) => {
@@ -155,7 +179,67 @@ export const useDj = create<DjState>((set, get) => {
       if (t) t.outStart = computeOut(t)
       const trans = { ...get().trans }
       delete trans[key]
-      set({ trans, rev: get().rev + 1 }); replan()
+      const [, ib] = key.split('-').map(Number)
+      const b = get().tracks.find((x) => x.id === ib)
+      const pairs = { ...get().pairs }
+      if (t && b) { delete pairs[pairName(t, b)]; saveJson(PAIR_KEY, pairs) }
+      set({ trans, pairs, rev: get().rev + 1 }); replan()
+    },
+
+    setCurve: (c) => set({ curve: c }),
+
+    toggleFav: (a, b) => {
+      const k = pairName(a, b), favs = get().favs.includes(k) ? get().favs.filter((x) => x !== k) : [...get().favs, k]
+      set({ favs }); saveJson(FAV_KEY, favs)
+    },
+
+    moveAfter: (id, afterId) => {
+      const order = get().order.filter((x) => x !== id), i = order.indexOf(afterId)
+      if (i < 0) return
+      order.splice(i + 1, 0, id)
+      set({ order }); replan()
+    },
+
+    setFx: (id, patch) => {
+      const t = get().tracks.find((x) => x.id === id)
+      if (!t) return
+      t.fx = { ...t.fx, ...patch }
+      set({ rev: get().rev + 1 }); replan()
+    },
+
+    // the four stems (voice, drums, bass, rest) with Demucs in the backend, for stem transitions
+    splitStems: async (id) => {
+      const t = get().tracks.find((x) => x.id === id)
+      if (!t || t.stemJob) return
+      const bump = (): void => set({ rev: get().rev + 1 })
+      t.stemJob = tr('Starting…'); bump()
+      try {
+        const { job_id } = await api.stems.start({ filePath: t.path, model: 'htdemucs', stems: [...STEMS] })
+        let result: Record<string, string> | null = null
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 1000))
+          const j = await api.stems.job(job_id)
+          t.stemJob = `${Math.round(j.progress)} %`; bump()
+          if (j.status === 'done') { result = j.result; break }
+          if (j.status === 'error') throw new Error(j.error ?? 'error')
+          if (j.status === 'cancelled') throw new Error(tr('cancelled'))
+        }
+        const stems: Partial<Record<StemName, AudioBuffer>> = {}
+        for (const st of STEMS) {
+          const path = result?.[st]
+          const buf = path ? await loadBuffer(path) : null
+          if (!buf) throw new Error(trf('stem {s} is missing', { s: st }))
+          stems[st] = buf
+        }
+        t.stems = stems
+        for (const k of Object.keys(get().trans)) if (k.split('-').includes(String(id))) { const tr_ = get().trans[k]; if (!tr_.saved) delete get().trans[k] }
+        set({ message: trf('Stems ready for {name}: stem transitions can use them now.', { name: t.name }) })
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        set({ message: /fetch|network|ECONNREFUSED|Failed/i.test(msg)
+          ? tr('The AI engine is not running. Start it (Settings → AI Engines) to separate stems.')
+          : trf('Stems could not be separated: {err}', { err: msg }) })
+      } finally { t.stemJob = null; bump(); replan() }
     },
 
     setMessage: (m) => set({ message: m }),
@@ -207,10 +291,18 @@ export function transOf(a: DjTrack, b: DjTrack): Trans {
   const s = useDj.getState()
   const have = s.trans[k]
   if (have) return have
+  const mem = s.pairs[pairName(a, b)]
+  if (mem) {
+    const t: Trans = { type: mem.type, bars: mem.bars, why: tr('Your choice for this pair, saved from an earlier set.'), saved: true }
+    s.trans[k] = t
+    return t
+  }
   const t = defaultTrans(a, b, why)
   s.trans[k] = t       // cache without a re-render: it is derived data until the user changes it
   return t
 }
+
+export const isFavPair = (a: DjTrack, b: DjTrack): boolean => useDj.getState().favs.includes(pairName(a, b))
 
 export function currentLayout(s: Pick<DjState, 'tracks' | 'order' | 'masterBpm' | 'sync'>): Layout {
   return layout(orderedTracks(s), s.masterBpm, s.sync, transOf)

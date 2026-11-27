@@ -312,10 +312,25 @@ APP_TOOLS = [
     # transport
     _tool("app_set_bpm", "Set the tempo of the project open in the app", {"bpm": {"type": "number", "minimum": 20, "maximum": 300}}, ["bpm"]),
     _tool("app_transport", "Play, stop, pause, go to the start, or go to bar (seek)", {"action": {"type": "string", "enum": ["play", "stop", "pause", "start", "seek"]}, "bar": _N}, ["action"]),
+    # DJ page: a mixed set from whole songs
+    _tool("app_dj_get_set", "The DJ set on the DJ page: songs in order with BPM, key (Camelot), energy 1-10, drop and mix-out point (seconds), effects, stems; the transitions (type, bars, fit, favourite) and the master tempo"),
+    _tool("app_dj_add_songs", "Add audio files (paths on this PC) to the DJ set; each is analysed (tempo, key, energy, drop, mix-out point). Opens the DJ page", {"paths": {"type": "array", "items": _S}}, ["paths"]),
+    _tool("app_dj_auto_order", "Order the DJ set: neighbouring keys on the Camelot wheel, close tempos, favourite pairs together and energy along a curve: rise (warm up to the end), peak (strongest in the middle) or wave", {"curve": {"type": "string", "enum": ["rise", "peak", "wave"]}}),
+    _tool("app_dj_move_song", "Move a song (number or name) to a position in the DJ set (1 = first)", {"song": _S, "position": _I}, ["song", "position"]),
+    _tool("app_dj_set_transition", "Change transition n (1 = from song 1 to song 2): type graves (bass swap), fade, filtro (filter), echo (echo out), riser, stems (drums, bass and voice change one after another; needs stems of both songs), corte (hard cut); bars 4/8/16/32; shiftBars moves the mix-out point of the outgoing song (multiples of 8); favourite keeps the pair together in Auto order",
+          {"transition": _I, "type": {"type": "string", "enum": ["graves", "fade", "filtro", "echo", "riser", "stems", "corte"]}, "bars": _I, "shiftBars": _I, "favourite": _B}, ["transition"]),
+    _tool("app_dj_set_master", "Master tempo of the DJ set (bpm) and whether songs are matched to it (matchTempo, up to 10 %)", {"bpm": _N, "matchTempo": _B}),
+    _tool("app_dj_set_bpm", "Correct the measured tempo of a song (e.g. when it was found at double or half tempo); its beat grid and cut points are measured again", {"song": _S, "bpm": _N}, ["song", "bpm"]),
+    _tool("app_dj_set_effects", "Effects of a song in the DJ set: low, mid, high (dB, -24..6), filter (-1 low-pass .. 0 off .. 1 high-pass), echo and reverb (send 0..1); reset sets all to off",
+          {"song": _S, "low": _N, "mid": _N, "high": _N, "filter": _N, "echo": _N, "reverb": _N, "reset": _B}, ["song"]),
+    _tool("app_dj_split_stems", "Separate a song of the DJ set into voice, drums, bass and the rest (Demucs) for stem transitions; runs in the background", {"song": _S}, ["song"]),
+    _tool("app_dj_transport", "Play the DJ mix (from second at), stop it, or jump (seek, at in seconds)", {"action": {"type": "string", "enum": ["play", "stop", "seek"]}, "at": _N}, ["action"]),
+    _tool("app_dj_export", "Render the whole DJ mix to a WAV file (path ending in .wav); mastering: open it on the Mastering page afterwards", {"path": _S, "mastering": _B}, ["path"]),
 ]
 # commands that take longer than the default 30 s
 APP_TIMEOUTS = {"app_export_audio": 60.0, "app_sound_packs": 1800.0, "app_open_project": 120.0, "app_save_project": 120.0, "app_import_file": 300.0,
-                "app_plugin_params": 60.0, "app_set_plugin_param": 60.0, "app_set_effect": 60.0, "app_open_plugin": 60.0}
+                "app_plugin_params": 60.0, "app_set_plugin_param": 60.0, "app_set_effect": 60.0, "app_open_plugin": 60.0,
+                "app_dj_add_songs": 900.0, "app_dj_export": 900.0, "app_dj_auto_order": 60.0}
 MCP_TOOLS += APP_TOOLS
 
 # Simple in-memory project state for MCP

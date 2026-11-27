@@ -35,7 +35,7 @@ import { buildMultiBank, noteNumber } from '../src/renderer/src/audio/soundbank'
 import { bassist, bassRoot, chordName, detectChords, drummer, DRUM, DRUM_STYLES, fillChords, guitarist, guitarVoicing, parseChord, parseProgression, BASS_STYLES, GUITAR_STYLES } from '../src/renderer/src/lib/band'
 import { analyze, BiquadBank, CompressorCore, crossover, LimiterCore, MultibandCore, truePeakTaps } from '../src/renderer/src/audio/master/dsp'
 import { detectKey, detectTempo, deriveGrid, features, makeKey, type DjTrack } from '../src/renderer/src/dj/analysis'
-import { autoOrder, bpmPct, camDist, defaultTrans, envelope, layout, tracklist } from '../src/renderer/src/dj/mix'
+import { autoOrder, betterNext, bpmPct, camDist, defaultTrans, energyTargets, envelope, layout, tracklist } from '../src/renderer/src/dj/mix'
 
 let failed = 0
 let passed = 0
@@ -691,8 +691,30 @@ check('plugins: null and nameless entries are left out', cleanPlugins([null, { i
   const lay = layout([songs[0], songs[1]], 124, true, () => ({ type: 'fade', bars: 16, why: '' }))
   const O = lay.items[0].out!
   check('dj: the next song starts at the mix-out point', Math.abs(lay.items[1].st - 160) < 1e-6 && Math.abs(O.t1 - O.t0 - 16 * 4 * 60 / 124) < 1e-6)
-  const mid = (O.t0 + O.t1) / 2, [ga] = envelope(lay.items[0], mid), [gb] = envelope(lay.items[1], mid)
+  const mid = (O.t0 + O.t1) / 2, ga = envelope(lay.items[0], mid).g, gb = envelope(lay.items[1], mid).g
   check('dj: equal-power fade in the middle of the transition', Math.abs(ga * ga + gb * gb - 1) < 1e-6)
+  // energy curves and favourites
+  const pk = energyTargets([2, 4, 6, 8, 10], 'peak')
+  check('dj: the peak curve is highest in the middle', pk[2] === 10 && pk[0] === 2 && pk[4] < 3)
+  const e = [mk(11, 9, true, 124, 2), mk(12, 9, true, 124, 5), mk(13, 9, true, 124, 9), mk(14, 9, true, 124, 5), mk(15, 9, true, 124, 2)]
+  const peakOrder = autoOrder(e, 'peak').map((id) => e.find((x) => x.id === id)!.energy)
+  check('dj: Auto order with the peak curve puts the strongest song in the middle', peakOrder[2] === 9, peakOrder.join(','))
+  const f = [mk(21, 9, true, 124, 5), mk(22, 2, false, 150, 5), mk(23, 9, true, 124, 5)]
+  const favOrder = autoOrder(f, 'rise', (a, b) => a.id === 22 && b.id === 21)
+  check('dj: a favourite pair stays together', favOrder.indexOf(21) === favOrder.indexOf(22) + 1, favOrder.join(','))
+  const bn = betterNext([f[0], f[1], f[2]], 0)
+  check('dj: a better next song is suggested', bn.length === 1 && bn[0].id === 23)
+  // stem transition: the two voices never sing at the same time; echo out: the song stops at half time
+  const stemLay = layout([songs[0], songs[1]], 124, true, () => ({ type: 'fade', bars: 16, why: '' }))
+  stemLay.items[0].out!.type = 'stems'
+  const S0 = stemLay.items[0], S1 = stemLay.items[1], so = S0.out!
+  let overlap = 0
+  for (let k = 0; k <= 100; k++) { const tl = so.t0 + ((so.t1 - so.t0) * k) / 100; overlap = Math.max(overlap, Math.min(envelope(S0, tl, 'vocals').g, envelope(S1, tl, 'vocals').g)) }
+  check('dj: stem transition never has two voices at once', overlap < 1e-9, String(overlap))
+  check('dj: stem transition brings the new drums first', envelope(S1, so.t0 + (so.t1 - so.t0) * 0.3, 'drums').g > 0.99 && envelope(S1, so.t0 + (so.t1 - so.t0) * 0.3, 'vocals').g === 0)
+  so.type = 'echo'
+  const q = (u: number): ReturnType<typeof envelope> => envelope(S0, so.t0 + (so.t1 - so.t0) * u)
+  check('dj: echo out feeds the echo, then stops at half time', q(0.25).echo > 0.5 && q(0.6).g < 1e-9 && q(0.6).echo === 0)
   check('dj: tracklist lists every song with its time', tracklist(lay).split('\n').length === 2 && tracklist(lay).startsWith('0:00'))
 }
 

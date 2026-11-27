@@ -14,6 +14,20 @@ export interface DjKey {
 
 export interface DjSegment { start: number; end: number; label: string }
 
+export type StemName = 'vocals' | 'drums' | 'bass' | 'other'
+export const STEMS: StemName[] = ['vocals', 'drums', 'bass', 'other']
+
+/** the song's own effects (like the EQ, filter and send knobs of a DJ mixer channel) */
+export interface DjFx {
+  low: number           // dB, -24..+6 (low shelf 250 Hz)
+  mid: number           // dB (peaking 1 kHz)
+  high: number          // dB (high shelf 4 kHz)
+  filter: number        // -1 (low-pass) .. 0 (off) .. +1 (high-pass)
+  echo: number          // send 0..1, delay in time with the master tempo
+  reverb: number        // send 0..1
+}
+export const FX_OFF: DjFx = { low: 0, mid: 0, high: 0, filter: 0, echo: 0, reverb: 0 }
+
 export interface DjFeatures { e: Float32Array; on: Float32Array; fps: number; F: number }
 
 export interface DjTrack {
@@ -36,6 +50,9 @@ export interface DjTrack {
   energy: number               // 1..10
   src: 'auto' | 'allin1'
   segments: DjSegment[] | null
+  fx: DjFx
+  stems: Partial<Record<StemName, AudioBuffer>> | null   // separated with Demucs (for stem transitions)
+  stemJob: string | null       // what the separation is doing right now
 }
 
 export const PEAK_RATE = 20
@@ -273,7 +290,7 @@ export async function analyseTrack(id: number, name: string, path: string, buf: 
   const key = detectKey(x, sr)
   const t: DjTrack = {
     id, name, path, buf, dur: buf.duration, peaks, key, fe, detBpm: bpm, bpm, beat: 60 / bpm, bar0: 0, cueIn: 0,
-    introEnd: 0, outroStart: 0, outStart: 0, energy: 5, src: 'auto', segments: null,
+    introEnd: 0, outroStart: 0, outStart: 0, energy: 5, src: 'auto', segments: null, fx: { ...FX_OFF }, stems: null, stemJob: null,
   }
   deriveGrid(t, bpm)
   return t

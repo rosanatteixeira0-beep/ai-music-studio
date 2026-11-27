@@ -2,16 +2,18 @@
 // harmonic order, and joined with a transition per pair that can be changed (type, length, mix-out point).
 // The timeline shows the two decks with their waveforms shaped by the transition curves.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { useDj, orderedTracks, currentLayout, transOf } from '../../dj/store'
-import { compat, mmss, renderMix, TRANS_TYPES, tracklist, envelope, transKey, type Layout, type TransType } from '../../dj/mix'
-import { PEAK_RATE, type DjTrack } from '../../dj/analysis'
+import { useDj, orderedTracks, currentLayout, transOf, isFavPair } from '../../dj/store'
+import { betterNext, compat, hasStems, mmss, renderMix, TRANS_TYPES, tracklist, envelope, transKey, type Curve, type Layout, type TransType } from '../../dj/mix'
+import { PEAK_RATE, type DjFx, type DjTrack } from '../../dj/analysis'
+import { sendToMastering } from '../../stores/mastering.store'
 import { encodeWav } from '../../audio/wav'
 import { tr, trf } from '../../i18n/tr'
 
 const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 const keyName = (t: DjTrack): string => NOTE[t.key.pc] + (t.key.minor ? 'm' : '')
 
-const TNAME: Record<TransType, string> = { graves: 'Bass swap', fade: 'Fade', filtro: 'Filter', corte: 'Hard cut' }
+const TNAME: Record<TransType, string> = { graves: 'Bass swap', fade: 'Fade', filtro: 'Filter', echo: 'Echo out', riser: 'Riser', stems: 'Stems (drums, bass, voice)', corte: 'Hard cut' }
+const CURVES: [Curve, string][] = [['rise', 'Energy rising'], ['peak', 'Peak in the middle'], ['wave', 'Waves']]
 const tname = (t: TransType): string => tr(TNAME[t])
 
 const cssVar = (name: string, fallback: string): string =>
@@ -54,15 +56,17 @@ export function DjView(): React.ReactElement {
     if (audio.length) void s.addPaths(audio)
     if (json.length) void s.addAllin1(json)
   }
-  const exportWav = async (): Promise<void> => {
+  const exportWav = async (master = false): Promise<void> => {
     if (!lay.items.length || s.busy) return
     const path = await window.api.exporter.saveDialog('DJ mix', 'wav')
     if (!path) return
     useDj.setState({ busy: tr('Rendering the mix…') })
     try {
+      s.stop()
       const buf = await renderMix(lay)
       await window.api.exporter.write(path, encodeWav(buf, 16))
       s.setMessage(trf('Mix saved: {path}', { path }))
+      if (master) sendToMastering(path, 'DJ mix')
     } catch (e) {
       s.setMessage(trf('The mix could not be saved: {err}', { err: e instanceof Error ? e.message : String(e) }))
     } finally { useDj.setState({ busy: null }) }
@@ -84,7 +88,11 @@ export function DjView(): React.ReactElement {
         <button className="btn btn-ghost" disabled={!n || !!s.busy} title={tr('Use All-In-One (allin1) analysis files: intro, verse, chorus and outro found by AI')} onClick={() => jsonInput.current?.click()}>{tr('AI analysis (.json)…')}</button>
         <input ref={jsonInput} type="file" accept=".json,application/json" multiple hidden
           onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void s.addAllin1(f) }} />
+        <select value={s.curve} style={sel} title={tr('Energy curve for Auto order')} onChange={(e) => s.setCurve(e.target.value as Curve)}>
+          {CURVES.map(([c, l]) => <option key={c} value={c}>{tr(l)}</option>)}
+        </select>
         <button className="btn btn-ghost" disabled={n < 2 || !!s.busy} onClick={s.sortAuto}>{tr('Auto order')}</button>
+        <button className="btn btn-ghost" disabled={!n || !!s.busy} title={tr('Save the mix as WAV and open it in Mastering')} onClick={() => void exportWav(true)}>{tr('Mix → Mastering…')}</button>
         <button className="btn btn-primary" disabled={!n || !!s.busy} onClick={() => void exportWav()}>{tr('Export WAV…')}</button>
       </div>
 
@@ -195,7 +203,7 @@ function Timeline({ lay, pos, onSeek, empty, busy, onAdd }: { lay: Layout; pos: 
         const i0 = Math.floor(l0 * PEAK_RATE), i1 = Math.max(i0 + 1, Math.floor(l1 * PEAK_RATE))
         let m = 0
         for (let k = Math.max(0, i0); k < i1 && k < pk.length; k++) if (pk[k] > m) m = pk[k]
-        const h = Math.max(0.5, m * hh * Math.max(0.04, envelope(it, tl)[0]))
+        const h = Math.max(0.5, m * hh * Math.max(0.04, envelope(it, tl).g))
         g.fillRect(x, mid - h, 1, h * 2)
       }
       g.save(); g.beginPath(); g.rect(x0, a, x1 - x0, b - a); g.clip()
@@ -271,6 +279,7 @@ function Timeline({ lay, pos, onSeek, empty, busy, onAdd }: { lay: Layout; pos: 
 function Songs({ lay }: { lay: Layout }): React.ReactElement {
   const s = useDj()
   const tracks = orderedTracks(s)
+  const [open, setOpen] = useState<number | null>(null)
   return (
     <section>
       <div style={h2}>{tr('Songs')}</div>
@@ -282,8 +291,8 @@ function Songs({ lay }: { lay: Layout }): React.ReactElement {
             const it = lay.items[i]
             const pct = it ? (it.rate - 1) * 100 : 0
             const synced = s.sync && Math.abs(s.masterBpm / t.bpm - 1) <= 0.1
-            return (
-              <tr key={t.id}>
+            return (<React.Fragment key={t.id}>
+              <tr>
                 <td style={tdn}>{i + 1}</td>
                 <td style={td}>
                   <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 8, background: i % 2 ? 'var(--blue)' : 'var(--orange)' }} />
@@ -304,12 +313,17 @@ function Songs({ lay }: { lay: Layout }): React.ReactElement {
                 <td style={tdn}>{mmss(t.introEnd)}</td>
                 <td style={tdn}>{mmss(t.outStart)}</td>
                 <td style={{ ...tdn, whiteSpace: 'nowrap' }}>
+                  <button className="btn btn-ghost" style={{ ...mini, color: fxOn(t.fx) ? 'var(--accent-light)' : undefined }} title={tr('Effects of this song: EQ, filter, echo, reverb')} onClick={() => setOpen(open === t.id ? null : t.id)}>FX</button>
+                  <button className="btn btn-ghost" style={{ ...mini, color: hasStems(t) ? 'var(--green)' : undefined }} disabled={!!t.stemJob || hasStems(t)}
+                    title={hasStems(t) ? tr('Stems ready') : tr('Separate voice, drums, bass and the rest (Demucs, needs the AI engine) for stem transitions')}
+                    onClick={() => void s.splitStems(t.id)}>{t.stemJob ?? (hasStems(t) ? tr('Stems ✓') : tr('Stems'))}</button>
                   <button className="btn btn-ghost" style={mini} disabled={i === 0} title={tr('Move up')} onClick={() => s.move(t.id, -1)}>▲</button>
                   <button className="btn btn-ghost" style={mini} disabled={i === tracks.length - 1} title={tr('Move down')} onClick={() => s.move(t.id, 1)}>▼</button>
                   <button className="btn btn-ghost" style={mini} title={tr('Remove')} onClick={() => s.remove(t.id)}>✕</button>
                 </td>
               </tr>
-            )
+              {open === t.id && <tr><td colSpan={8} style={{ ...td, background: 'var(--bg-secondary)' }}><FxPanel t={t} /></td></tr>}
+            </React.Fragment>)
           })}
         </tbody>
       </table>
@@ -325,6 +339,7 @@ const COMPAT: Record<string, [string, string]> = {
 function Transitions({ lay, onHear }: { lay: Layout; onHear: (t: number) => void }): React.ReactElement {
   const s = useDj()
   const outs = lay.items.filter((it) => it.out)
+  const order = lay.items.map((it) => it.t)
   return (
     <section>
       <div style={h2}>{tr('Transitions')}</div>
@@ -337,9 +352,21 @@ function Transitions({ lay, onHear }: { lay: Layout; onHear: (t: number) => void
               <b style={{ color: 'var(--text-primary)' }}>{i + 1} → {i + 2}</b>
               <span style={{ ...chip, color: cc, borderColor: cc }}>{tr(cn)}</span>
               <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{trf('starts at {t}', { t: mmss(O.t0) })}</span>
+              <span style={{ flex: 1 }} />
+              <button className="btn btn-ghost" style={{ ...mini, color: isFavPair(O.a, O.b) ? 'var(--yellow)' : undefined }}
+                title={tr('Favourite pair: Auto order keeps these two together, in every set')} onClick={() => s.toggleFav(O.a, O.b)}>{isFavPair(O.a, O.b) ? '★' : '☆'}</button>
             </div>
             <div style={{ fontWeight: 600, margin: '4px 0 2px', color: 'var(--text-primary)' }}>{O.a.name} → {O.b.name}</div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tr_.why}</div>
+            {O.wanted === 'stems' && O.type !== 'stems' && (
+              <div style={{ fontSize: 12, color: 'var(--yellow)', marginTop: 4 }}>{tr('Stem transition: press Stems on both songs first. Until then it plays as a bass swap.')}</div>
+            )}
+            {betterNext(order, i, isFavPair).map((x) => (
+              <div key={x.id} style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span>{trf('Fits better after this song: {name} ({key}, {bpm} BPM)', { name: x.name, key: x.key.cam, bpm: x.bpm.toFixed(1) })}</span>
+                <button className="btn btn-ghost" style={mini} onClick={() => s.moveAfter(x.id, O.a.id)}>{tr('Put it next')}</button>
+              </div>
+            ))}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               <select value={tr_.type} style={sel} onChange={(e) => s.setTrans(k, { type: e.target.value as TransType })}>
                 {TRANS_TYPES.map((tt) => <option key={tt} value={tt}>{tname(tt)}</option>)}
@@ -358,6 +385,39 @@ function Transitions({ lay, onHear }: { lay: Layout; onHear: (t: number) => void
         )
       })}
     </section>
+  )
+}
+
+/* ---------- the song's own effects ---------- */
+const fxOn = (f: DjFx): boolean => !!(f.low || f.mid || f.high || f.filter || f.echo || f.reverb)
+const FX_ROWS: [keyof DjFx, string, number, number, number, (v: number) => string][] = [
+  ['low', 'Low', -24, 6, 0.5, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`],
+  ['mid', 'Mid', -24, 6, 0.5, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`],
+  ['high', 'High', -24, 6, 0.5, (v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`],
+  ['filter', 'Filter', -1, 1, 0.02, (v) => (Math.abs(v) < 0.01 ? tr('off') : v < 0 ? trf('low-pass {n} %', { n: Math.round(-v * 100) }) : trf('high-pass {n} %', { n: Math.round(v * 100) }))],
+  ['echo', 'Echo', 0, 1, 0.02, (v) => `${Math.round(v * 100)} %`],
+  ['reverb', 'Reverb', 0, 1, 0.02, (v) => `${Math.round(v * 100)} %`],
+]
+
+function FxPanel({ t }: { t: DjTrack }): React.ReactElement {
+  const s = useDj()
+  const [v, setV] = useState<DjFx>(t.fx)
+  useEffect(() => setV(t.fx), [t.fx])
+  const commit = (k: keyof DjFx, x: number): void => s.setFx(t.id, { [k]: x })
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '8px 18px', padding: '4px 2px' }}>
+      {FX_ROWS.map(([k, label, min, max, step, show]) => (
+        <label key={k} style={{ display: 'grid', gap: 2, fontSize: 12, color: 'var(--text-secondary)' }}>
+          <span style={{ display: 'flex', justifyContent: 'space-between' }}><span>{tr(label)}</span><span style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>{show(v[k])}</span></span>
+          <input type="range" min={min} max={max} step={step} value={v[k]}
+            onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })}
+            onPointerUp={(e) => commit(k, Number((e.target as HTMLInputElement).value))}
+            onKeyUp={(e) => commit(k, Number((e.target as HTMLInputElement).value))}
+            onDoubleClick={() => { setV({ ...v, [k]: 0 }); commit(k, 0) }} />
+        </label>
+      ))}
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', alignSelf: 'end' }}>{tr('Double-click a slider to reset it. Echo is in time with the master tempo.')}</div>
+    </div>
   )
 }
 
