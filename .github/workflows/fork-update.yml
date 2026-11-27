@@ -111,4 +111,4 @@ jobs:
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run release.yml --ref main -f version=${{ steps.ver.outputs.version }}
+        run: gh workflow run release.yml -R "$GITHUB_REPOSITORY" --ref main -f version=${{ steps.ver.outputs.version }}
