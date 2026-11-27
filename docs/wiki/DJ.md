@@ -35,7 +35,7 @@ plays or exports the whole mix. Everything is measured on your PC.
 
 ## Play and export
 - **Play / Stop** (or **Space** on this page), click the timeline to jump. **Master BPM** and **Match tempo**: each song
-  is played at the master tempo when it is within 10 %; like a turntable, the pitch moves a little with the tempo.
+  is played at the master tempo when it is within 10 %. **Keep key** (on by default) keeps each song's pitch while its tempo changes (Signalsmith Stretch); off, the pitch moves with the tempo like on a turntable.
 - **Export WAV…** renders the whole mix (16-bit, 44.1 kHz); **Mix → Mastering…** saves it and opens it on the
   Mastering page. **Copy tracklist** gives the start time of every song for a
   YouTube or Mixcloud description.

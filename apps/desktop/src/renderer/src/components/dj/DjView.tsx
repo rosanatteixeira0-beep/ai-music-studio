@@ -21,7 +21,7 @@ const cssVar = (name: string, fallback: string): string =>
 
 export function DjView(): React.ReactElement {
   const s = useDj()
-  const lay = useMemo(() => currentLayout(s), [s.tracks, s.order, s.trans, s.masterBpm, s.sync, s.rev]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lay = useMemo(() => currentLayout(s), [s.tracks, s.order, s.trans, s.masterBpm, s.sync, s.keyLock, s.rev]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pos, setPos] = useState(0)
   const jsonInput = useRef<HTMLInputElement>(null)
 
@@ -107,8 +107,11 @@ export function DjView(): React.ReactElement {
           <input type="number" min={60} max={200} step={0.1} value={Number(s.masterBpm.toFixed(2))} style={num}
             onChange={(e) => s.setMaster(Number(e.target.value))} />
         </label>
-        <label style={lbl} title={tr('Matches each song to the master tempo (up to 10 %). Like a turntable, the pitch moves a little with the tempo.')}>
+        <label style={lbl} title={tr('Matches each song to the master tempo (up to 10 %).')}>
           <input type="checkbox" checked={s.sync} onChange={(e) => s.setSync(e.target.checked)} /> {tr('Match tempo')}
+        </label>
+        <label style={lbl} title={tr('Key lock: songs keep their pitch when their tempo is matched (Signalsmith Stretch). Off: like a turntable, the pitch moves with the tempo.')}>
+          <input type="checkbox" checked={s.keyLock} disabled={!s.sync} onChange={(e) => s.setKeyLock(e.target.checked)} /> {tr('Keep key')}
         </label>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{s.busy ?? s.message ?? ''}</span>

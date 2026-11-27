@@ -2344,5 +2344,9 @@
  "cancelled": "cancelado",
  "high-pass {n} %": "passa-altos {n} %",
  "low-pass {n} %": "passa-baixos {n} %",
- "stem {s} is missing": "falta o stem {s}"
+ "stem {s} is missing": "falta o stem {s}",
+ "Keep key": "Manter o tom",
+ "Key lock: songs keep their pitch when their tempo is matched (Signalsmith Stretch). Off: like a turntable, the pitch moves with the tempo.": "Manter o tom: as faixas não mudam de tom quando o BPM é acertado (Signalsmith Stretch). Desligado: como num gira-discos, o tom acompanha o andamento.",
+ "Matches each song to the master tempo (up to 10 %).": "Acerta cada faixa ao BPM mestre (até 10 %).",
+ "Preparing key lock…": "A preparar o tom fixo…"
 }

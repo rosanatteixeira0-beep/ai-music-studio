@@ -3,6 +3,7 @@
 // that play it: volume, bass, filter and echo per song, per stem in a stem transition. The same scheduling serves live
 // playback (AudioContext) and the WAV export (OfflineAudioContext).
 import { STEMS, type DjKey, type DjTrack, type StemName } from './analysis'
+import { stretchNode, type StretchNode } from './stretch'
 
 export type TransType = 'graves' | 'fade' | 'filtro' | 'echo' | 'riser' | 'stems' | 'corte'
 export const TRANS_TYPES: TransType[] = ['graves', 'fade', 'filtro', 'echo', 'riser', 'stems', 'corte']
@@ -28,7 +29,7 @@ export interface LayItem {
   stems: boolean        // plays its four stems (a stem transition with stems on both sides)
 }
 
-export interface Layout { items: LayItem[]; total: number; bpm: number }
+export interface Layout { items: LayItem[]; total: number; bpm: number; keyLock: boolean }
 
 export const SYNC_LIMIT = 0.1   // tempo is matched only within ±10 %
 
@@ -138,7 +139,7 @@ export function betterNext(order: DjTrack[], i: number, isFav: (a: DjTrack, b: D
 export const transKey = (a: DjTrack, b: DjTrack): string => `${a.id}-${b.id}`
 
 /* ---------- timeline ---------- */
-export function layout(order: DjTrack[], masterBpm: number, sync: boolean, transOf: (a: DjTrack, b: DjTrack) => Trans): Layout {
+export function layout(order: DjTrack[], masterBpm: number, sync: boolean, transOf: (a: DjTrack, b: DjTrack) => Trans, keyLock = false): Layout {
   const items: LayItem[] = []
   let prev: Out | null = null, total = 0
   order.forEach((t, i) => {
@@ -162,7 +163,7 @@ export function layout(order: DjTrack[], masterBpm: number, sync: boolean, trans
     total = Math.max(total, it.end)
     items.push(it)
   })
-  return { items, total, bpm: masterBpm }
+  return { items, total, bpm: masterBpm, keyLock }
 }
 
 const cl = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v)
@@ -211,7 +212,7 @@ export function envelope(it: LayItem, tl: number, stem?: StemName): Env {
 }
 
 /* ---------- sound ---------- */
-export interface Scheduled { base: number; sources: AudioScheduledSourceNode[] }
+export interface Scheduled { base: number; sources: { stop: () => void }[] }
 
 function impulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, len, ctx.sampleRate)
@@ -242,10 +243,20 @@ const knobFilter = (ctx: BaseAudioContext, f: number): BiquadFilterNode => {
   return k
 }
 
-/** schedule the mix from timeline position p into dest */
-export function schedule(ctx: BaseAudioContext, dest: AudioNode, lay: Layout, p: number): Scheduled {
-  const base = ctx.currentTime + 0.08
-  const sources: AudioScheduledSourceNode[] = []
+/** schedule the mix from timeline position p into dest. With key lock, songs played at another tempo go through
+ *  a stretch node (same pitch); those are prepared first, since they need their audio before they can start. */
+export async function schedule(ctx: BaseAudioContext, dest: AudioNode, lay: Layout, p: number): Promise<Scheduled> {
+  const stretchers = new Map<AudioBuffer, StretchNode>()
+  if (lay.keyLock) {
+    for (const it of lay.items) {
+      if (it.end <= p || Math.abs(it.rate - 1) < 0.0005) continue
+      for (const b of it.stems && it.t.stems ? STEMS.map((s) => it.t.stems![s]!) : [it.t.buf]) {
+        try { stretchers.set(b, await stretchNode(ctx, b)) } catch (e) { console.warn('[dj] key lock unavailable, playing with pitch change', e) }
+      }
+    }
+  }
+  const base = ctx.currentTime + (stretchers.size ? 0.25 : 0.08)
+  const sources: { stop: () => void }[] = []
   const beat = 60 / (lay.bpm || 120)
   // echo bus: dotted eighth in time with the master tempo, darker with every repeat
   const delay = ctx.createDelay(4); delay.delayTime.value = Math.min(3.9, beat * 0.75)
@@ -290,12 +301,21 @@ export function schedule(ctx: BaseAudioContext, dest: AudioNode, lay: Layout, p:
     verbSend.gain.value = fx.reverb
 
     const play = (buf: AudioBuffer, gain: Float32Array): void => {
+      const g = ctx.createGain()
+      g.connect(shelf)
+      setCurve(g.gain, gain, when, dur)
+      const st = stretchers.get(buf)
+      if (st) {
+        st.connect(g)
+        void st.schedule({ output: when, active: true, input: offset, rate: it.rate })
+        void st.schedule({ output: base + (z - p) + 0.05, active: false })
+        sources.push({ stop: () => { void st.schedule({ output: 0, active: false }); try { st.disconnect() } catch { /* gone */ } } })
+        return
+      }
       const s = ctx.createBufferSource()
       s.buffer = buf
       s.playbackRate.value = it.rate
-      const g = ctx.createGain()
-      s.connect(g); g.connect(shelf)
-      setCurve(g.gain, gain, when, dur)
+      s.connect(g)
       s.start(when, offset)
       s.stop(base + (z - p) + 0.05)
       sources.push(s)
@@ -336,7 +356,7 @@ export function masterChain(ctx: BaseAudioContext, out: AudioNode): { input: Gai
 export async function renderMix(lay: Layout, sampleRate = 44100): Promise<AudioBuffer> {
   const oc = new OfflineAudioContext(2, Math.ceil((lay.total + 2) * sampleRate), sampleRate)
   const { input } = masterChain(oc, oc.destination)
-  schedule(oc, input, lay, 0)
+  await schedule(oc, input, lay, 0)
   return oc.startRendering()
 }
 

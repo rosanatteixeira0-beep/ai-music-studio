@@ -21,6 +21,9 @@ export default defineConfig({
       }
     },
     plugins: [react()],
+    // Signalsmith Stretch turns its own code into an AudioWorklet module (Function.toString): it must reach the
+    // page untouched by the dependency pre-bundling
+    optimizeDeps: { exclude: ['signalsmith-stretch'] },
     css: {
       postcss: {
         plugins: []

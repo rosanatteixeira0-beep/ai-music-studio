@@ -329,7 +329,7 @@ APP_TOOLS = [
     _tool("app_dj_move_song", "Move a song (number or name) to a position in the DJ set (1 = first)", {"song": _S, "position": _I}, ["song", "position"]),
     _tool("app_dj_set_transition", "Change transition n (1 = from song 1 to song 2): type graves (bass swap), fade, filtro (filter), echo (echo out), riser, stems (drums, bass and voice change one after another; needs stems of both songs), corte (hard cut); bars 4/8/16/32; shiftBars moves the mix-out point of the outgoing song (multiples of 8); favourite keeps the pair together in Auto order",
           {"transition": _I, "type": {"type": "string", "enum": ["graves", "fade", "filtro", "echo", "riser", "stems", "corte"]}, "bars": _I, "shiftBars": _I, "favourite": _B}, ["transition"]),
-    _tool("app_dj_set_master", "Master tempo of the DJ set (bpm) and whether songs are matched to it (matchTempo, up to 10 %)", {"bpm": _N, "matchTempo": _B}),
+    _tool("app_dj_set_master", "Master tempo of the DJ set (bpm), whether songs are matched to it (matchTempo, up to 10 %) and whether they keep their pitch while doing so (keyLock)", {"bpm": _N, "matchTempo": _B, "keyLock": _B}),
     _tool("app_dj_set_bpm", "Correct the measured tempo of a song (e.g. when it was found at double or half tempo); its beat grid and cut points are measured again", {"song": _S, "bpm": _N}, ["song", "bpm"]),
     _tool("app_dj_set_effects", "Effects of a song in the DJ set: low, mid, high (dB, -24..6), filter (-1 low-pass .. 0 off .. 1 high-pass), echo and reverb (send 0..1); reset sets all to off",
           {"song": _S, "low": _N, "mid": _N, "high": _N, "filter": _N, "echo": _N, "reverb": _N, "reset": _B}, ["song"]),

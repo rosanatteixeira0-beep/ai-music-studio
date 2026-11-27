@@ -8,7 +8,7 @@ import { loadBuffer, liveContext, isPlaying as studioPlaying, stop as stopStudio
 import { outputBus } from '../audio/output'
 import { tr, trf } from '../i18n/tr'
 
-interface Live { base: number; p: number; sources: AudioScheduledSourceNode[]; nodes: AudioNode[] }
+interface Live { base: number; p: number; sources: { stop: () => void }[]; nodes: AudioNode[] }
 
 // remembered between sessions (like VirtualDJ's automix editor and rekordbox's Match): favourite pairs, and the
 // transition chosen for a pair of songs (by name), used again whenever the two follow each other
@@ -24,6 +24,7 @@ interface DjState {
   masterBpm: number
   masterSet: boolean
   sync: boolean
+  keyLock: boolean
   curve: Curve
   favs: string[]
   pairs: Record<string, { type: Trans['type']; bars: number }>
@@ -40,6 +41,7 @@ interface DjState {
   setBpm: (id: number, bpm: number) => void
   setMaster: (bpm: number) => void
   setSync: (on: boolean) => void
+  setKeyLock: (on: boolean) => void
   setTrans: (key: string, patch: Partial<Trans>) => void
   shiftOut: (id: number, bars: number) => void
   resetPair: (id: number, key: string) => void
@@ -78,7 +80,7 @@ export const useDj = create<DjState>((set, get) => {
   const replan = (): void => { if (get().playing) { const p = get().position(); get().stop(); void get().play(p) } }
 
   return {
-    tracks: [], order: [], trans: {}, masterBpm: 124, masterSet: false, sync: true, curve: 'rise',
+    tracks: [], order: [], trans: {}, masterBpm: 124, masterSet: false, sync: true, keyLock: true, curve: 'rise',
     favs: loadJson<string[]>(FAV_KEY, []), pairs: loadJson<Record<string, { type: Trans['type']; bars: number }>>(PAIR_KEY, {}),
     pos: 0, playing: false, busy: null, message: null, rev: 0,
 
@@ -153,6 +155,7 @@ export const useDj = create<DjState>((set, get) => {
 
     setMaster: (bpm) => { if (bpm >= 60 && bpm <= 200) { set({ masterBpm: bpm, masterSet: true }); replan() } },
     setSync: (on) => { set({ sync: on }); replan() },
+    setKeyLock: (on) => { set({ keyLock: on }); replan() },
 
     setTrans: (key, patch) => {
       const cur = get().trans[key]
@@ -254,7 +257,9 @@ export const useDj = create<DjState>((set, get) => {
       let p = from ?? get().pos
       if (p >= lay.total - 0.05) p = 0
       const { input, output } = masterChain(ctx, outputBus(ctx))
-      const s = schedule(ctx, input, lay, p)
+      if (lay.keyLock && lay.items.some((it) => Math.abs(it.rate - 1) > 0.0005)) set({ busy: tr('Preparing key lock…') })
+      const s = await schedule(ctx, input, lay, p)
+      set({ busy: null })
       live = { base: s.base, p, sources: s.sources, nodes: [input, output] }
       set({ playing: true, pos: p })
     },
@@ -304,6 +309,6 @@ export function transOf(a: DjTrack, b: DjTrack): Trans {
 
 export const isFavPair = (a: DjTrack, b: DjTrack): boolean => useDj.getState().favs.includes(pairName(a, b))
 
-export function currentLayout(s: Pick<DjState, 'tracks' | 'order' | 'masterBpm' | 'sync'>): Layout {
-  return layout(orderedTracks(s), s.masterBpm, s.sync, transOf)
+export function currentLayout(s: Pick<DjState, 'tracks' | 'order' | 'masterBpm' | 'sync' | 'keyLock'>): Layout {
+  return layout(orderedTracks(s), s.masterBpm, s.sync, transOf, s.keyLock)
 }

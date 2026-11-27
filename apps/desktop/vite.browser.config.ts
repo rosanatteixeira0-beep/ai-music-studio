@@ -11,5 +11,6 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: { alias: { '@renderer': resolve(__dirname, 'src/renderer/src') } },
   plugins: [react()],
+  optimizeDeps: { exclude: ['signalsmith-stretch'] },
   server: { port: 5199, strictPort: true }
 })

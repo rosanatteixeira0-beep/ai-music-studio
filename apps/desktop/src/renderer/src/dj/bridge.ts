@@ -27,7 +27,7 @@ function snapshot(): unknown {
   const s = useDj.getState()
   const lay = currentLayout(s)
   return {
-    masterBpm: s.masterBpm, matchTempo: s.sync, energyCurve: s.curve, length: mmss(lay.total), seconds: r2(lay.total),
+    masterBpm: s.masterBpm, matchTempo: s.sync, keyLock: s.keyLock, energyCurve: s.curve, length: mmss(lay.total), seconds: r2(lay.total),
     songs: lay.items.map((it, i) => ({
       n: i + 1, name: it.t.name, path: it.t.path, bpm: r2(it.t.bpm), key: NOTE[it.t.key.pc] + (it.t.key.minor ? 'm' : ''), camelot: it.t.key.cam,
       energy: it.t.energy, drop: r2(it.t.introEnd), mixOut: r2(it.t.outStart), seconds: r2(it.t.dur), analysis: it.t.src,
@@ -86,6 +86,7 @@ export const djHandlers: Record<string, (a: Args) => unknown | Promise<unknown>>
   dj_set_master: (a) => {
     if (a.bpm !== undefined) useDj.getState().setMaster(Number(a.bpm))
     if (a.matchTempo !== undefined) useDj.getState().setSync(Boolean(a.matchTempo))
+    if (a.keyLock !== undefined) useDj.getState().setKeyLock(Boolean(a.keyLock))
     return snapshot()
   },
 
