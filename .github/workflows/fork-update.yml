@@ -96,11 +96,12 @@ jobs:
           IFS=. read -r MA MI PA <<< "${up%%-*}"
           v="$MA.$MI.$((PA * 1000 + 100 + GITHUB_RUN_NUMBER))"
           node -e "const f='apps/desktop/package.json',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/\"version\": \"[^\"]+\"/,'\"version\": \"$v\"'))"
-          log=$(git log --no-merges --format='- %s' ${last:+$last..}HEAD -- apps packages | sed -n '1,40p')
-          node -e "
+          log=$(git log --no-merges --format='- %s' ${last:-upstream/main}..HEAD -- apps packages | sed -n '1,40p')
+          # the log goes in through the environment: as an argument, its leading "- " would be read as a node option
+          LOG="$log" node -e "
             const fs=require('fs'),f='CHANGELOG.md',s=fs.readFileSync(f,'utf8'),i=s.indexOf('\n## ');
-            const sec='## $v\n\nEstúdio DJ José Silva $v, based on AI Music Studio $up.\n\n'+process.argv[1]+'\n\n';
-            fs.writeFileSync(f, i<0 ? s+'\n'+sec : s.slice(0,i+1)+sec+s.slice(i+1))" "$log"
+            const sec='## $v\n\nEstúdio DJ José Silva $v, based on AI Music Studio $up.\n\n'+process.env.LOG+'\n\n';
+            fs.writeFileSync(f, i<0 ? s+'\n'+sec : s.slice(0,i+1)+sec+s.slice(i+1))"
           git commit -am "Release $v (AI Music Studio $up)"
           git push origin HEAD:main
           echo "release=true" >> "$GITHUB_OUTPUT"
