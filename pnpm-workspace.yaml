@@ -1,6 +1,8 @@
 packages:
   - 'apps/desktop'
   - 'packages/*'
+# the app is installed hoisted (as in .npmrc, which pnpm 11 no longer reads)
+nodeLinker: hoisted
 # pnpm 11: Electron and esbuild download / prepare their binaries when they are installed
 allowBuilds:
   electron: true
