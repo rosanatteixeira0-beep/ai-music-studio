@@ -85,7 +85,7 @@
  "ASIO (coming with 0.61)": "ASIO (chega com a 0.61)",
  "Ableton Live found on this computer": "Ableton Live encontrado neste computador",
  "Ableton Live library": "Biblioteca do Ableton Live",
- "About": "Sobre",
+ "About": "Acerca de",
  "About 8 GB are downloaded when you create your first song.": "Cerca de 8 GB são baixados quando você cria sua primeira música.",
  "Acoustic / singer-songwriter": "Acústico / cantor e compositor",
  "Action": "Ação",
@@ -2375,5 +2375,17 @@
  "Esc stops": "Esc para parar",
  "The demo video is saved in {path}": "O vídeo da demonstração foi guardado em {path}",
  "The demo ran without recording.": "A demonstração correu sem gravação.",
- "The demo ran, but this window could not be recorded.": "A demonstração correu, mas não foi possível gravar esta janela."
+ "The demo ran, but this window could not be recorded.": "A demonstração correu, mas não foi possível gravar esta janela.",
+ "About this app": "Acerca desta app",
+ "Welcome to": "Bem-vindo ao",
+ "This part of the app is still being built. It arrives with a later update.": "Esta parte da app ainda está em construção. Chega numa próxima atualização.",
+ "free software (GPL-3.0)": "software livre (GPL-3.0)",
+ "Estúdio DJ José Silva is the production and mixing studio of DJ and producer José Silva, the artist of Electronic Fado: traditional Portuguese fado joined with deep house, afro house, techno and pop-EDM.": "O Estúdio DJ José Silva é o estúdio de produção e mistura do DJ e produtor José Silva, artista de Fado Eletrónico: o fado tradicional português unido ao deep house, afro house, techno e pop-EDM.",
+ "It brings together a full studio (Studio, mixer, piano roll and mastering), music made with AI, stem separation and a DJ page that builds sets with automatic, harmonic transitions. Everything runs on your own computer: your music and your lyrics stay on your PC.": "Junta num só programa um estúdio completo (Studio, mixer, piano roll e mastering), música criada com IA, separação de stems e um separador DJ que monta sets com transições automáticas e harmónicas. Tudo corre no teu computador: a tua música e as tuas letras ficam no teu PC.",
+ "Official website": "Site oficial",
+ "Source code": "Código-fonte",
+ "Credits and license": "Créditos e licença",
+ "Built on AI Music Studio by pierrecinema (github.com/pierrecinema/ai-music-studio), free software under the GNU General Public License version 3. This version adds the DJ page, folder mastering, key lock (Signalsmith Stretch, MIT), the AI beat grid (Beat This!, MIT), BS-RoFormer stems (audio-separator, MIT) and ACE-Step 1.5 XL (MIT). You may share and change this program under the terms of the GPL-3.0; it comes without any warranty.": "Baseado no AI Music Studio de pierrecinema (github.com/pierrecinema/ai-music-studio), software livre sob a Licença Pública Geral GNU, versão 3. Esta versão acrescenta o separador DJ, a masterização de pastas, o tom fixo (Signalsmith Stretch, MIT), a grelha de batidas com IA (Beat This!, MIT), os stems BS-RoFormer (audio-separator, MIT) e o ACE-Step 1.5 XL (MIT). Podes partilhar e modificar este programa nos termos da GPL-3.0; é fornecido sem qualquer garantia.",
+ "Original project": "Projeto original",
+ "License (GPL-3.0)": "Licença (GPL-3.0)"
 }

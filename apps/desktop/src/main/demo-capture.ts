@@ -20,7 +20,7 @@ export function registerDemoCapture(): void {
 
   // the finished recording: into the Videos folder, as MP4 when ffmpeg is there (WebM otherwise)
   ipcMain.handle('demo:save', async (_, bytes: Uint8Array): Promise<{ path: string; mp4: boolean }> => {
-    const dir = join(app.getPath('videos'), 'AI Music Studio')
+    const dir = join(app.getPath('videos'), 'Estúdio DJ José Silva')
     mkdirSync(dir, { recursive: true })
     const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14)
     const webm = join(dir, `demo-${stamp}.webm`)

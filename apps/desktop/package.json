@@ -98,7 +98,7 @@
       "installerHeaderIcon": "resources/icon.ico",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AI Music Studio",
+      "shortcutName": "Estúdio DJ José Silva",
       "include": "resources/installer.nsh"
     },
     "publish": {

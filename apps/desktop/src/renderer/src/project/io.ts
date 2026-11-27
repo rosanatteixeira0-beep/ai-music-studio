@@ -191,6 +191,6 @@ useProjectStore.subscribe((s, prev) => {
 
 useProjectStore.subscribe(
   (s) => [s.project.name, s.dirty, s.filePath] as const,
-  ([name, dirty]) => { document.title = `${dirty ? '• ' : ''}${name} – AI Music Studio` },
+  ([name, dirty]) => { document.title = `${dirty ? '• ' : ''}${name} – Estúdio DJ José Silva` },
   { equalityFn: (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2] }
 )

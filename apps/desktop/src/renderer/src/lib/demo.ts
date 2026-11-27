@@ -28,7 +28,7 @@ type Call = (name: string, args: Record<string, unknown>) => unknown | Promise<u
 
 function steps(call: Call, songs: string[]): Step[] {
   return [
-    { view: 'timeline', title: 'AI Music Studio', text: 'A tour of every function of the app. Everything runs on this PC.', seconds: 4 },
+    { view: 'timeline', title: 'Estúdio DJ José Silva', text: 'A tour of every function of the app. Everything runs on this PC.', seconds: 4 },
     { view: 'create', title: 'Create music', text: 'Songs with vocals from your lyrics and a style description: ACE-Step 1.5 and the new 1.5 XL, MusicGen and more.' },
     { view: 'library', title: 'Library', text: 'Every song you made or imported, with tags, search, and one click to the Studio, Mastering or the DJ page.' },
     {
@@ -66,7 +66,7 @@ function steps(call: Call, songs: string[]): Step[] {
     },
     { view: 'ai-chat', title: 'AI Chat', text: 'Ask in your own words: the assistant uses the app for you (write a song, master a folder, build a DJ set, make this demo).' },
     { view: 'settings', title: 'Settings', text: 'AI engines, sound card and ASIO, VST plugins, MIDI controllers, languages and looks.' },
-    { view: 'timeline', title: 'AI Music Studio', text: 'Free, open source and local. Thank you for watching!', seconds: 4 },
+    { view: 'timeline', title: 'Estúdio DJ José Silva', text: 'Free, open source and local. Thank you for watching!', seconds: 4 },
   ]
 }
 

@@ -2,7 +2,7 @@ import { AudioTab } from './AudioTab'
 import { PluginsTab } from './PluginsTab'
 import logo from '../../assets/logo.png'
 import { exportSampleRate, setExportSampleRate } from '../../lib/sampleRate'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '../../i18n'
 import { useUIStore, type Theme } from '../../stores/ui.store'
@@ -227,6 +227,12 @@ export function Settings(): React.ReactElement {
   })
   const [showKey, setShowKey] = useState(false)
   const closeSettings = useUIStore((s) => s.closeSettings)
+  // the About button in the top bar also works while Settings is already open
+  useEffect(() => {
+    const open = (e: Event): void => setTab((e as CustomEvent<SettingsTab>).detail)
+    window.addEventListener('ams-settings-tab', open)
+    return () => window.removeEventListener('ams-settings-tab', open)
+  }, [])
 
   const handleLanguageChange = (code: string) => {
     setLanguage(code)
@@ -498,44 +504,41 @@ const labelStyle: React.CSSProperties = { display: 'block', fontSize: 11, color:
 const inputStyle: React.CSSProperties = { width: '100%', maxWidth: 400, background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--text-primary)', borderRadius: 6, padding: '8px 10px', fontSize: 13 }
 const smallBtnStyle: React.CSSProperties = { padding: '6px 12px', background: 'var(--bg-secondary)', border: '1px solid var(--border)', color: 'var(--text-secondary)', borderRadius: 5, cursor: 'pointer', fontSize: 11 }
 
-// About: what the project is, where it lives, and a friendly ask for a GitHub star
+// About: the studio, its artist, and the project it is built on (GPL-3.0: the original's notice stays)
 function AboutTab(): React.ReactElement {
-  const link = (page: 'home' | 'releases' | 'issues' | 'newIssue' | 'discussions' | 'donate', text: string, primary = false): React.ReactElement => (
+  const link = (page: 'site' | 'fork' | 'original' | 'license', text: string, primary = false): React.ReactElement => (
     <button className={`btn ${primary ? 'btn-primary' : 'btn-ghost'}`} onClick={() => void window.api.shell.openProject(page)}>{text}</button>
   )
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 640 }}>
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-        <img src={logo} alt="AI Music Studio" style={{ width: 84, height: 84, borderRadius: 18 }} />
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 680 }}>
+      <div style={{ display: 'flex', gap: 18, alignItems: 'center' }}>
+        <img src={logo} alt="Estúdio DJ José Silva" style={{ width: 96, height: 96 }} />
         <div>
-          <div style={{ fontSize: 22, fontWeight: 900, color: 'var(--text-primary)' }}>{tr('AI Music Studio')}</div>
-          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{tr('Version')} {__APP_VERSION__} {tr('· free and open source (GPL-3.0)')}</div>
+          <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--text-primary)' }}>Estúdio DJ José Silva</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{tr('Version')} {__APP_VERSION__} · {tr('free software (GPL-3.0)')}</div>
         </div>
       </div>
-      <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-        {tr('AI Music Studio is a free music studio for Windows: a DAW with Studio, mixer and piano roll, and AI music\n        generation that runs on your own computer. Describe a style, write lyrics and make songs or seamless loops,\n        without a cloud service or a subscription. Your music and lyrics stay on your PC.')}
+      <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.75 }}>
+        {tr('Estúdio DJ José Silva is the production and mixing studio of DJ and producer José Silva, the artist of Electronic Fado: traditional Portuguese fado joined with deep house, afro house, techno and pop-EDM.')}
       </div>
-      <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--accent)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{tr('⭐ Do you like AI Music Studio?')}</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          {tr('Give it a star on GitHub. It takes a second (with a free GitHub account), helps other musicians find the\n          project and shows that it is worth working on.')}
-        </div>
-        <div>{link('home', '⭐ Star on GitHub', true)}</div>
-      </div>
-      <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border-mid)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-primary)' }}>{tr('❤ Support the project')}</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-          {tr('AI Music Studio is free and stays free. If it is useful to you, a small donation helps to keep it going:\n          new features, more AI models and code signing for the installer.')}
-        </div>
-        <div>{link('donate', '❤ Donate with PayPal', true)}</div>
+      <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', lineHeight: 1.75 }}>
+        {tr('It brings together a full studio (Studio, mixer, piano roll and mastering), music made with AI, stem separation and a DJ page that builds sets with automatic, harmonic transitions. Everything runs on your own computer: your music and your lyrics stay on your PC.')}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {link('home', 'Project page')}
-        {link('releases', 'All versions')}
-        {link('newIssue', 'Report a problem')}
-        {link('issues', 'Known issues')}
+        {link('site', tr('Official website'), true)}
+        {link('fork', tr('Source code'))}
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{tr('github.com/pierrecinema/ai-music-studio')}</div>
+      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>oficialdjjosesilva.pt</div>
+      <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border-mid)', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--text-primary)' }}>{tr('Credits and license')}</div>
+        <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.65 }}>
+          {tr('Built on AI Music Studio by pierrecinema (github.com/pierrecinema/ai-music-studio), free software under the GNU General Public License version 3. This version adds the DJ page, folder mastering, key lock (Signalsmith Stretch, MIT), the AI beat grid (Beat This!, MIT), BS-RoFormer stems (audio-separator, MIT) and ACE-Step 1.5 XL (MIT). You may share and change this program under the terms of the GPL-3.0; it comes without any warranty.')}
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {link('original', tr('Original project'))}
+          {link('license', tr('License (GPL-3.0)'))}
+        </div>
+      </div>
     </div>
   )
 }

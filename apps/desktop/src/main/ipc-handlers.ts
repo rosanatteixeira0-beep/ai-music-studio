@@ -213,6 +213,12 @@ export function registerIpcHandlers(serverManager: ServerManager): void {
     const pages: Record<string, string> = {
       home: '', releases: '/releases', issues: '/issues', newIssue: '/issues/new', discussions: '/discussions'
     }
+    // Estúdio DJ José Silva: the artist's site, this version's code, and the project it is built on (GPL-3.0)
+    const own: Record<string, string> = {
+      site: 'https://oficialdjjosesilva.pt', fork: 'https://github.com/rosanatteixeira0-beep/ai-music-studio',
+      original: 'https://github.com/pierrecinema/ai-music-studio', license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    }
+    if (page in own) { void shell.openExternal(own[page]); return }
     if (page in pages) void shell.openExternal(`https://github.com/pierrecinema/ai-music-studio${pages[page]}`)
   })
   ipcMain.handle('dialog:open-lora', async (e, mode: 'file' | 'folder') => {

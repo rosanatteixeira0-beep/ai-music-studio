@@ -29,7 +29,7 @@ export function StatusBar(): React.ReactElement {
       <span>{project.tracks.length} {tr('track')}{project.tracks.length !== 1 ? 's' : ''}</span>
       <span>{project.sampleRate} Hz</span>
       <span style={{ flex: 1 }} />
-      <span>{tr('AI Music Studio v0.1.0')}</span>
+      <span>Estúdio DJ José Silva v{__APP_VERSION__}</span>
     </footer>
   )
 }

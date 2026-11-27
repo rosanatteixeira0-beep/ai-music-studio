@@ -115,14 +115,18 @@ export function TopBar(): React.ReactElement {
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '0 8px' }}>
           <img
             src={logo}
-            alt="AI Music Studio"
+            alt="Estúdio DJ José Silva"
             width={34}
             height={34}
             style={{ display: 'block', filter: 'drop-shadow(0 0 1px rgba(255,255,255,0.85))' }}
           />
           <span className="app-title" style={{ fontWeight: 800, fontSize: 12, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
-            {tr('AI Music Studio')}
+            Estúdio DJ José Silva
           </span>
+          <button className="tb-btn" data-tooltip={tr('About this app')} style={{ fontSize: 11, padding: '0 8px', marginLeft: 4, whiteSpace: 'nowrap' }}
+            onClick={() => { sessionStorage.setItem('ams-settings-tab', 'about'); useUIStore.getState().setActiveView('settings'); setTimeout(() => window.dispatchEvent(new CustomEvent('ams-settings-tab', { detail: 'about' })), 50) }}>
+            {tr('About')}
+          </button>
         </div>
       </div>
 
