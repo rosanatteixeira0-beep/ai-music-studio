@@ -89,7 +89,7 @@ def run_mdx(req: StemSplitRequest, report, job: dict | None = None) -> dict:
     reqfile = os.path.join(out_dir, "request.json")
     with open(reqfile, "w", encoding="utf-8") as f:
         json.dump({"input": req.filePath, "out_dir": out_dir, "model_dir": model_dir, "fast": True,
-                   "mode": "4stems" if req.model == "mdx_4stems" else "vocals"}, f)
+                   "mode": {"mdx_4stems": "4stems", "roformer_6stems": "roformer6", "roformer_4stems": "roformer4"}.get(req.model, "vocals")}, f)
     worker = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                           "services", "separator_worker.py")
     report(3, "Starting fast vocal separation")
@@ -139,7 +139,7 @@ def run_split(req: StemSplitRequest, report=lambda pct, text=None: None, job: di
     """Separate the song; report(percent, text) is called along the way. Returns {stem: wav path}."""
     if not os.path.exists(req.filePath):
         raise HTTPException(400, f"File not found: {req.filePath}")
-    if req.model in ("mdx_vocals", "mdx_4stems"):
+    if req.model in ("mdx_vocals", "mdx_4stems", "roformer_6stems", "roformer_4stems"):
         _take_lock(job, report)
         try:
             return run_mdx(req, report, job)

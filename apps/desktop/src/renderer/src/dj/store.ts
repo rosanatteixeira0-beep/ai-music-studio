@@ -217,15 +217,22 @@ export const useDj = create<DjState>((set, get) => {
       const bump = (): void => set({ rev: get().rev + 1 })
       t.stemJob = tr('Starting…'); bump()
       try {
-        const { job_id } = await api.stems.start({ filePath: t.path, model: 'htdemucs', stems: [...STEMS] })
-        let result: Record<string, string> | null = null
-        for (;;) {
-          await new Promise((r) => setTimeout(r, 1000))
-          const j = await api.stems.job(job_id)
-          t.stemJob = `${Math.round(j.progress)} %`; bump()
-          if (j.status === 'done') { result = j.result; break }
-          if (j.status === 'error') throw new Error(j.error ?? 'error')
-          if (j.status === 'cancelled') throw new Error(tr('cancelled'))
+        // BS-RoFormer (best separation) when "Fast vocal separation" is installed, else Demucs
+        const run = async (model: 'roformer_4stems' | 'htdemucs'): Promise<Record<string, string> | null> => {
+          const { job_id } = await api.stems.start({ filePath: t.path, model, stems: [...STEMS] })
+          for (;;) {
+            await new Promise((r) => setTimeout(r, 1000))
+            const j = await api.stems.job(job_id)
+            t.stemJob = `${Math.round(j.progress)} %`; bump()
+            if (j.status === 'done') return j.result
+            if (j.status === 'error') throw new Error(j.error ?? 'error')
+            if (j.status === 'cancelled') throw new Error(tr('cancelled'))
+          }
+        }
+        let result: Record<string, string> | null
+        try { result = await run('roformer_4stems') } catch (e) {
+          if (!/not installed|Fast vocal separation/i.test(e instanceof Error ? e.message : String(e))) throw e
+          result = await run('htdemucs')
         }
         const stems: Partial<Record<StemName, AudioBuffer>> = {}
         for (const st of STEMS) {

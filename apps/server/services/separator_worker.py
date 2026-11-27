@@ -1,7 +1,11 @@
 """Fast vocal / instrumental separation with an MDX-Net ONNX model (audio-separator), in its own environment.
 
 Usage: python separator_worker.py request.json
-Request: {"input": path, "out_dir": dir, "model_dir": dir, "mode": "vocals" | "4stems", "fast": bool}
+Request: {"input": path, "out_dir": dir, "model_dir": dir, "mode": "vocals" | "4stems" | "roformer6" | "roformer4",
+"fast": bool}
+  roformer6: BS-RoFormer SW (one model, six stems: vocals, drums, bass, guitar, piano, other), the RoFormer family
+    leads the separation benchmarks; PyTorch, about 700 MB, much better on an NVIDIA card than on the processor.
+  roformer4: the same split folded into four stems (guitar and piano go into "other"), for DJ stem transitions.
   vocals: one MDX-Net model, vocals + instrumental.
   4stems: the four MDX-Net models of the KUIELab (Music Demixing Challenge), one per stem: vocals, drums, bass, other.
 Prints one JSON object per line: {"stage": text}, {"done": true, "files": {"vocals": path, "instrumental": path},
@@ -33,6 +37,8 @@ def providers() -> list[str]:
 
 
 FOUR = ["vocals", "drums", "bass", "other"]
+SIX = ["vocals", "drums", "bass", "guitar", "piano", "other"]
+ROFORMER = "BS-Roformer-SW.ckpt"
 
 
 def make_separator(req: dict, directml: bool):
@@ -72,10 +78,40 @@ def separate(req: dict, directml: bool) -> list[str]:
                     except OSError:
                         pass
         return keep
+    if req.get("mode") in ("roformer6", "roformer4"):
+        say(stage="Loading BS-RoFormer SW (downloads about 700 MB the first time)")
+        sep.load_model(model_filename=ROFORMER)
+        say(stage="Separating six stems with BS-RoFormer" + where)
+        files = absolute(req, sep.separate(req["input"]))
+        if req["mode"] == "roformer4":
+            files = fold_to_four(files)
+        return files
     say(stage="Loading the model (downloads about 60 MB the first time)")
     sep.load_model(model_filename=req.get("model") or "UVR-MDX-NET-Inst_HQ_3.onnx")
     say(stage="Separating vocals and instrumental" + where)
     return absolute(req, sep.separate(req["input"]))
+
+
+def stem_of(path: str) -> str | None:
+    name = os.path.basename(path).lower()
+    return next((s for s in SIX if f"({s})" in name), None)
+
+
+def fold_to_four(files: list[str]) -> list[str]:
+    """guitar + piano + other -> one "other" stem (same length and rate: all come from one model)."""
+    import numpy as np
+    import soundfile as sf
+    by = {stem_of(f): f for f in files if stem_of(f)}
+    parts = [by[s] for s in ("other", "guitar", "piano") if s in by]
+    if not parts:
+        return files
+    mix, sr = None, 44100
+    for p in parts:
+        data, sr = sf.read(p, dtype="float32", always_2d=True)
+        mix = data if mix is None else mix[: len(data)] + data[: len(mix)]
+    out = os.path.join(os.path.dirname(parts[0]), "song_(Other)_folded.wav")
+    sf.write(out, mix, sr, subtype="FLOAT")
+    return [by[s] for s in ("vocals", "drums", "bass") if s in by] + [out]
 
 
 def main() -> int:
@@ -108,7 +144,11 @@ def main() -> int:
     result = {}
     for f in files:
         name = os.path.basename(f).lower()
-        if req.get("mode") == "4stems":
+        if req.get("mode") in ("roformer6", "roformer4"):
+            s = stem_of(f)
+            if s:
+                result[s] = f
+        elif req.get("mode") == "4stems":
             for stem in FOUR:
                 if f"({stem})" in name:
                     result[stem] = f

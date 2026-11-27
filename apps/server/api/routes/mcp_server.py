@@ -29,12 +29,12 @@ MCP_TOOLS = [
     },
     {
         "name": "split_stems",
-        "description": "Separate an audio file into stems (vocals, drums, bass, other)",
+        "description": "Separate an audio file into stems (vocals, drums, bass, other). roformer_6stems (BS-RoFormer SW: also guitar and piano) gives the cleanest stems; it needs the 'Fast vocal separation' engine",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "filePath": {"type": "string"},
-                "model": {"type": "string", "enum": ["htdemucs", "htdemucs_ft", "mdx_extra"]}
+                "model": {"type": "string", "enum": ["htdemucs", "htdemucs_ft", "mdx_extra", "roformer_6stems", "roformer_4stems"]}
             },
             "required": ["filePath"]
         }
@@ -333,7 +333,7 @@ APP_TOOLS = [
     _tool("app_dj_set_bpm", "Correct the measured tempo of a song (e.g. when it was found at double or half tempo); its beat grid and cut points are measured again", {"song": _S, "bpm": _N}, ["song", "bpm"]),
     _tool("app_dj_set_effects", "Effects of a song in the DJ set: low, mid, high (dB, -24..6), filter (-1 low-pass .. 0 off .. 1 high-pass), echo and reverb (send 0..1); reset sets all to off",
           {"song": _S, "low": _N, "mid": _N, "high": _N, "filter": _N, "echo": _N, "reverb": _N, "reset": _B}, ["song"]),
-    _tool("app_dj_split_stems", "Separate a song of the DJ set into voice, drums, bass and the rest (Demucs) for stem transitions; runs in the background", {"song": _S}, ["song"]),
+    _tool("app_dj_split_stems", "Separate a song of the DJ set into voice, drums, bass and the rest (BS-RoFormer when Fast vocal separation is installed, else Demucs) for stem transitions; runs in the background", {"song": _S}, ["song"]),
     _tool("app_dj_transport", "Play the DJ mix (from second at), stop it, or jump (seek, at in seconds)", {"action": {"type": "string", "enum": ["play", "stop", "seek"]}, "at": _N}, ["action"]),
     _tool("app_dj_export", "Render the whole DJ mix to a WAV file (path ending in .wav); mastering: open it on the Mastering page afterwards", {"path": _S, "mastering": _B}, ["path"]),
 ]

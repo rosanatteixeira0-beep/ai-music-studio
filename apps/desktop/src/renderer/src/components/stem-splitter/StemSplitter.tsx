@@ -29,7 +29,7 @@ export function StemSplitter(): React.ReactElement {
   const [elapsed, setElapsed] = useState(0)
   const jobId = useRef<string | null>(null)                 // the running split, for Cancel
   const [result, setResult] = useState<StemResult | null>(null)
-  const [model, setModel] = useState<'htdemucs' | 'htdemucs_ft' | 'mdx_extra' | 'htdemucs_6s' | 'mdx_vocals' | 'mdx_4stems'>('htdemucs_ft')
+  const [model, setModel] = useState<'htdemucs' | 'htdemucs_ft' | 'mdx_extra' | 'htdemucs_6s' | 'mdx_vocals' | 'mdx_4stems' | 'roformer_6stems'>('htdemucs_ft')
   const [stems, setStems] = useState<string[]>(['vocals', 'drums', 'bass', 'other'])
   const dropRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -113,11 +113,11 @@ export function StemSplitter(): React.ReactElement {
 
   const modelNames: Record<typeof model, string> = {
     mdx_vocals: tr('Vocals + Instrumental (fastest)'), mdx_4stems: tr('4 Stems on the graphics card'), htdemucs: tr('Fast'),
-    htdemucs_ft: tr('Balanced'), mdx_extra: tr('Quality'), htdemucs_6s: tr('6 Stems')
+    htdemucs_ft: tr('Balanced'), mdx_extra: tr('Quality'), htdemucs_6s: tr('6 Stems'), roformer_6stems: tr('Best: BS-RoFormer (6 stems)')
   }
   const chooseModel = (m: typeof model): void => {
     setModel(m)
-    if (m === 'htdemucs_6s') setStems(['vocals', 'drums', 'bass', 'piano', 'guitar', 'other'])
+    if (m === 'htdemucs_6s' || m === 'roformer_6stems') setStems(['vocals', 'drums', 'bass', 'piano', 'guitar', 'other'])
     if (m === 'mdx_vocals') setStems(['vocals', 'instrumental'])
     else if (m === 'mdx_4stems') setStems(['vocals', 'drums', 'bass', 'other'])
     else if (stems.includes('instrumental')) setStems(['vocals', 'drums', 'bass', 'other'])
@@ -168,7 +168,7 @@ export function StemSplitter(): React.ReactElement {
               <div>
                 <div style={labelStyle}>{t('stemSplitter.model')}</div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {(['mdx_vocals', 'mdx_4stems', 'htdemucs', 'htdemucs_ft', 'mdx_extra', 'htdemucs_6s'] as const).map((m) => (
+                  {(['mdx_vocals', 'mdx_4stems', 'htdemucs', 'htdemucs_ft', 'mdx_extra', 'htdemucs_6s', 'roformer_6stems'] as const).map((m) => (
                     <button key={m} disabled={isProcessing} onClick={() => chooseModel(m)}
                       style={{ padding: '4px 10px', borderRadius: 4, border: '1px solid var(--border)', background: model === m ? 'var(--accent)' : 'var(--bg-primary)', color: model === m ? 'white' : 'var(--text-secondary)', cursor: 'pointer', fontSize: 11 }}>
                       {modelNames[m]}
@@ -193,6 +193,8 @@ export function StemSplitter(): React.ReactElement {
                 ? tr('Only vocals and instrumental, but much faster; uses the graphics card on AMD, Intel and NVIDIA. Needs "Fast vocal separation" in Settings → AI Engines.')
                 : model === 'mdx_4stems'
                 ? tr('Vocals, drums, bass and other with four small models on the graphics card (AMD, Intel, NVIDIA): much faster than Fast on these cards, a little less clean than Balanced. Needs "Fast vocal separation" in Settings → AI Engines; the four models (a few dozen MB each) download on the first split.')
+                : model === 'roformer_6stems'
+                ? tr('BS-RoFormer SW: one model for vocals, drums, bass, guitar, piano and the rest; the RoFormer family leads the separation benchmarks. Best on an NVIDIA card, slow on the processor. Needs "Fast vocal separation" in Settings → AI Engines; the model (about 700 MB) downloads on the first split.')
                 : tr('Balanced runs 4 models one after the other: on the processor (AMD / Intel graphics too) Fast is about 4 times quicker.')}
             </div>
           </div>

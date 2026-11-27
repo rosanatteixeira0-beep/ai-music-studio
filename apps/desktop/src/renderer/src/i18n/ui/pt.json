@@ -2348,5 +2348,7 @@
  "Keep key": "Manter o tom",
  "Key lock: songs keep their pitch when their tempo is matched (Signalsmith Stretch). Off: like a turntable, the pitch moves with the tempo.": "Manter o tom: as faixas não mudam de tom quando o BPM é acertado (Signalsmith Stretch). Desligado: como num gira-discos, o tom acompanha o andamento.",
  "Matches each song to the master tempo (up to 10 %).": "Acerta cada faixa ao BPM mestre (até 10 %).",
- "Preparing key lock…": "A preparar o tom fixo…"
+ "Preparing key lock…": "A preparar o tom fixo…",
+ "Best: BS-RoFormer (6 stems)": "Melhor: BS-RoFormer (6 stems)",
+ "BS-RoFormer SW: one model for vocals, drums, bass, guitar, piano and the rest; the RoFormer family leads the separation benchmarks. Best on an NVIDIA card, slow on the processor. Needs \"Fast vocal separation\" in Settings → AI Engines; the model (about 700 MB) downloads on the first split.": "BS-RoFormer SW: um só modelo para voz, bateria, baixo, guitarra, piano e o resto; a família RoFormer lidera os testes de separação. Melhor numa placa NVIDIA, lento no processador. Precisa de \"Separação rápida de voz\" em Definições → Motores de IA; o modelo (cerca de 700 MB) descarrega na primeira separação."
 }
