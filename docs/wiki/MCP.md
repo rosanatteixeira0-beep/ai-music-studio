@@ -28,6 +28,8 @@ Tools: generate music, LoRAs, stems, Audio → MIDI, mastering, system info and 
 | Audio → MIDI | `app_audio_to_midi` (a song into MIDI tracks, in the background), `app_audio_to_midi_status` |
 | Song | `app_generate_song` (song generator), `app_band_part` (drummer, bass player, guitarist), `app_add_marker`, `app_remove_marker`, `app_set_loop` |
 | Transport | `app_transport` (play, stop, pause, start, go to bar), `app_set_bpm` |
+| Mastering several songs | `list_audio_files` (the audio files of a folder), `app_master_files` (each song through the Mastering assistant for a style and to a loudness target; masters as 24-bit WAV in a `mastered` folder, originals unchanged) |
+| DJ page | `app_dj_get_set`, `app_dj_add_songs`, `app_dj_auto_order`, `app_dj_move_song`, `app_dj_set_transition`, `app_dj_set_master`, `app_dj_set_bpm`, `app_dj_set_effects`, `app_dj_split_stems`, `app_dj_transport`, `app_dj_export` (see [[DJ]]) |
 
 In Claude Code, `/permissions` → *Allow* → `mcp__ai-music-studio` lets Claude use all tools of the app without asking each time (Claude Code may still stop a call it finds risky; then confirm it).
 
@@ -35,4 +37,4 @@ After an app update, start a new Claude session (or reconnect the MCP server) so
 
 **A song as MIDI or as audio:** *write a song* in the Studio uses `app_generate_song` (MIDI tracks in seconds). `generate_music` records a song with the music AI (audio, with vocals); it takes minutes with an NVIDIA graphics card and often 10–30 minutes or more on a CPU. Its progress shows in the status bar at the bottom of the app and on *Create music*.
 
-Examples for Claude: *"Make a MIDI track with Dexed, put BlueArp in front of it and write an A minor chord over 4 bars."* *"Write a funk song in E minor at 104 BPM, put a compressor on the bass and a hall reverb on the melody, then export it to my desktop as MP3."* The server listens only on `127.0.0.1`; the tools read files you give them as paths, so use it only with agents you trust.
+Examples for Claude: *"Master every song in D:\\Music\\Singles as Afro House."* *"Make a MIDI track with Dexed, put BlueArp in front of it and write an A minor chord over 4 bars."* *"Write a funk song in E minor at 104 BPM, put a compressor on the bass and a hall reverb on the melody, then export it to my desktop as MP3."* The server listens only on `127.0.0.1`; the tools read files you give them as paths, so use it only with agents you trust.

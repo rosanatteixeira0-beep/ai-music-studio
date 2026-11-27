@@ -223,6 +223,12 @@ def _tool(name: str, description: str, props: dict | None = None, required: list
     return {"name": name, "description": description, "inputSchema": schema}
 
 
+MCP_TOOLS.append({
+    "name": "list_audio_files",
+    "description": "List the audio files (WAV, MP3, FLAC, OGG, M4A, AIFF) in a folder on this PC, with their full paths; recursive also looks in its subfolders",
+    "inputSchema": {"type": "object", "properties": {"folder": {"type": "string"}, "recursive": {"type": "boolean"}}, "required": ["folder"]},
+})
+
 APP_TOOLS = [
     # project and files
     _tool("app_get_project", "The project open in the app: name, file, tempo, time signature, length, play position, loop, markers, return tracks, master effects, and every track (number, name, type, instrument, MIDI effects, effects, sends, automation, volume, pan, mute, solo, clips with start bar, length and note count)"),
@@ -312,6 +318,10 @@ APP_TOOLS = [
     # transport
     _tool("app_set_bpm", "Set the tempo of the project open in the app", {"bpm": {"type": "number", "minimum": 20, "maximum": 300}}, ["bpm"]),
     _tool("app_transport", "Play, stop, pause, go to the start, or go to bar (seek)", {"action": {"type": "string", "enum": ["play", "stop", "pause", "start", "seek"]}, "bar": _N}, ["action"]),
+    # several songs through the Mastering page's assistant and chain
+    _tool("app_master_files", "Master several songs (paths; list_audio_files lists a folder) the way the Mastering page's assistant does: it measures each song against a style (techno, afro, trance, pop, hiphop, rock, soul, funk, acoustic, podcast), applies its proposals to the chain and brings the loudness to the style's target or to target (streaming -14, apple -16, loud -9, broadcast -23, podcast -16 LUFS) with a true-peak limiter. The originals stay as they are; the masters are saved as 24-bit WAV '<name> (master).wav' in outFolder (default: a folder 'mastered' next to the songs). Returns the loudness before and after and what was applied for each song",
+          {"paths": {"type": "array", "items": _S}, "style": {"type": "string", "enum": ["techno", "afro", "trance", "pop", "hiphop", "rock", "soul", "funk", "acoustic", "podcast"]},
+           "target": {"type": "string", "enum": ["streaming", "apple", "loud", "broadcast", "podcast"]}, "outFolder": _S}, ["paths"]),
     # DJ page: a mixed set from whole songs
     _tool("app_dj_get_set", "The DJ set on the DJ page: songs in order with BPM, key (Camelot), energy 1-10, drop and mix-out point (seconds), effects, stems; the transitions (type, bars, fit, favourite) and the master tempo"),
     _tool("app_dj_add_songs", "Add audio files (paths on this PC) to the DJ set; each is analysed (tempo, key, energy, drop, mix-out point). Opens the DJ page", {"paths": {"type": "array", "items": _S}}, ["paths"]),
@@ -330,7 +340,7 @@ APP_TOOLS = [
 # commands that take longer than the default 30 s
 APP_TIMEOUTS = {"app_export_audio": 60.0, "app_sound_packs": 1800.0, "app_open_project": 120.0, "app_save_project": 120.0, "app_import_file": 300.0,
                 "app_plugin_params": 60.0, "app_set_plugin_param": 60.0, "app_set_effect": 60.0, "app_open_plugin": 60.0,
-                "app_dj_add_songs": 900.0, "app_dj_export": 900.0, "app_dj_auto_order": 60.0}
+                "app_dj_add_songs": 900.0, "app_master_files": 3600.0, "app_dj_export": 900.0, "app_dj_auto_order": 60.0}
 MCP_TOOLS += APP_TOOLS
 
 # Simple in-memory project state for MCP
@@ -414,7 +424,28 @@ async def call_tool(body: dict):
     return {"content": [{"type": "text", "text": f"Unknown tool: {tool_name}"}], "isError": True}
 
 
+AUDIO_EXT = (".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aif", ".aiff")
+
+
+def list_audio_files(folder: str, recursive: bool = False) -> dict:
+    """The audio files in a folder (sorted by name), for the AI chat and MCP clients."""
+    import os
+    folder = os.path.expanduser(folder.strip().strip('"'))
+    if not folder or not os.path.isdir(folder):
+        raise HTTPException(404, f"No folder {folder!r} on this PC.")
+    found: list[str] = []
+    if recursive:
+        for root, _dirs, names in os.walk(folder):
+            found += [os.path.join(root, n) for n in names if n.lower().endswith(AUDIO_EXT)]
+    else:
+        found = [os.path.join(folder, n) for n in os.listdir(folder) if n.lower().endswith(AUDIO_EXT) and os.path.isfile(os.path.join(folder, n))]
+    found.sort(key=lambda p: p.lower())
+    return {"folder": folder, "count": len(found), "files": found[:500], "more": max(0, len(found) - 500)}
+
+
 async def _call_extra(name: str, args: dict):
+    if name == "list_audio_files":
+        return list_audio_files(str(args.get("folder", "")), bool(args.get("recursive", False)))
     if name == "generate_music":
         from api.routes.music_gen import generate_music, GenerateMusicRequest
         return await generate_music(GenerateMusicRequest(**args))

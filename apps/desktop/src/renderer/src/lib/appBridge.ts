@@ -755,6 +755,13 @@ const HANDLERS: Record<string, (a: Args) => unknown | Promise<unknown>> = {
     else if (act !== 'seek' && a.bar === undefined) throw new Error('action: play, stop, pause, start or seek (with bar)')
     return { done: act || 'seek', playing: eng.isPlaying(), positionBar: beatToBar(useAudioStore.getState().currentBeat) }
   },
+  // master several songs with the Mastering page's assistant and chain (style profile, loudness target)
+  master_files: async (a) => {
+    const paths = (Array.isArray(a.paths) ? a.paths : [a.path]).map(String).filter(Boolean)
+    if (!paths.length) throw new Error('Give paths: the songs to master (list_audio_files lists a folder).')
+    const { masterFiles } = await import('../audio/master/batch')
+    return masterFiles(paths, String(a.style ?? 'techno'), a.target ? String(a.target) : undefined, a.outFolder ? String(a.outFolder) : undefined)
+  },
 }
 // the DJ page's tools (app_dj_*)
 Object.assign(HANDLERS, djHandlers)

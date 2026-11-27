@@ -139,7 +139,7 @@ export function registerFileHandlers(): void {
     if (!r.filePath) return null
     return r.filePath.toLowerCase().endsWith(`.${ext}`) ? r.filePath : `${r.filePath}.${ext}`
   })
-  ipcMain.handle('export:write', (_, path: string, bytes: Uint8Array) => { writeFileSync(path, Buffer.from(bytes)) })
+  ipcMain.handle('export:write', (_, path: string, bytes: Uint8Array) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, Buffer.from(bytes)) })
   ipcMain.handle('export:mp3', (_, bytes: Uint8Array, outPath: string, kbps: number) =>
     new Promise<{ ok: boolean; error?: string }>((resolve) => {
       const tmp = join(tmpdir(), `ams-export-${Date.now()}.wav`)

@@ -23,6 +23,9 @@ the Create music page, and that the finished song appears in the Library. If uns
 The app_* tools work on the project open in the Studio, like the user would: tracks, instruments (VST and sound pack),
 MIDI effects, notes and clips, effects, sends, automation, markers, the song generator (app_generate_song) and the band
 (app_band_part), export. Look at the project first (app_get_project), then change it step by step and say what you did.
+To master songs in a folder: list_audio_files, then app_master_files with their paths and a style (ask for the style
+if the user gave none; the originals stay, the masters go to a "mastered" folder). A DJ set from whole songs (DJ page):
+app_dj_add_songs, app_dj_auto_order, app_dj_set_transition, app_dj_set_effects, app_dj_export; app_dj_get_set shows it.
 Answer in the user's language.
 """
 
@@ -107,7 +110,7 @@ LOCAL_URL = "http://127.0.0.1:1234/v1"
 
 # ── the app's tools for the AI (the same ones the MCP server offers) ─────────
 
-CHAT_TOOL_NAMES = ("get_music_job", "list_loras", "split_stems", "master_track", "generate_chord_progression", "system_info")
+CHAT_TOOL_NAMES = ("get_music_job", "list_loras", "split_stems", "master_track", "generate_chord_progression", "system_info", "list_audio_files")
 
 GENERATE_TOOL = {
     "name": "generate_music",
