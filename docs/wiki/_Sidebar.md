@@ -15,6 +15,7 @@
 - [[Stem Splitter]]
 - [[Audio to MIDI]]
 - [[Mastering]]
+- [[DJ]]
 - [[AI Instruments]]
 - [[AI Chat]]
 - [[Coming Soon]]

@@ -62,6 +62,8 @@ export function useShortcuts(): void {
       if (wantsTextCommand(id)) return                     // the browser copies / pastes the text itself
       // the Mastering page edits its own song with these keys (cut, copy, paste, delete, undo, redo)
       if (useUIStore.getState().activeView === 'mastering' && /^(edit\.|clip\.delete)/.test(id)) return
+      // the DJ page has no clips: editing keys must not change the Studio project behind it
+      if (useUIStore.getState().activeView === 'dj' && /^(edit\.|clip\.|note\.)/.test(id)) return
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'SELECT' || el.tagName === 'BUTTON' || el.tagName === 'INPUT')) el.blur()   // keys go to the Studio again
       e.preventDefault()

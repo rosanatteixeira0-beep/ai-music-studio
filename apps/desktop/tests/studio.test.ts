@@ -34,6 +34,8 @@ import { GENRES, generateSong, romanChord, toMode } from '../src/renderer/src/li
 import { buildMultiBank, noteNumber } from '../src/renderer/src/audio/soundbank'
 import { bassist, bassRoot, chordName, detectChords, drummer, DRUM, DRUM_STYLES, fillChords, guitarist, guitarVoicing, parseChord, parseProgression, BASS_STYLES, GUITAR_STYLES } from '../src/renderer/src/lib/band'
 import { analyze, BiquadBank, CompressorCore, crossover, LimiterCore, MultibandCore, truePeakTaps } from '../src/renderer/src/audio/master/dsp'
+import { detectKey, detectTempo, deriveGrid, features, makeKey, type DjTrack } from '../src/renderer/src/dj/analysis'
+import { autoOrder, bpmPct, camDist, defaultTrans, envelope, layout, tracklist } from '../src/renderer/src/dj/mix'
 
 let failed = 0
 let passed = 0
@@ -634,6 +636,64 @@ check('plugins: null and nameless entries are left out', cleanPlugins([null, { i
   const t2 = useProjectStore.getState().project.tracks
   check('mix assistant: a lift past 0 dB moves everything down and keeps the balance', Math.abs(t1[1].volume - 1) < 0.01 && Math.abs(t2[0].volume - 1) < 0.01 && Math.abs(t2[1].volume - 0.5) < 0.01)
   useProjectStore.getState().setProject(before)
+}
+
+// ---- DJ page: analysis and mix plan ----
+{
+  // a synthetic song at 11025 Hz: 124 BPM, 16 bars intro (hi-hats and a quiet A minor pad), 64 loud bars with kick
+  // and bass, 16 bars outro with a softer kick
+  const sr = 11025, bpm = 124, beat = 60 / bpm, bars = 96
+  const n = Math.ceil(bars * 4 * beat * sr) + sr
+  const x = new Float32Array(n), lo = new Float32Array(n)
+  const bar = (i: number): number => Math.floor(i / (4 * beat * sr))
+  for (let b = 0; b < bars * 4; b++) {
+    const s0 = Math.round(b * beat * sr), br = Math.floor(b / 4)
+    const g = br < 16 ? 0 : br < 80 ? 1 : 0.45
+    for (let k = 0; k < 0.25 * sr && s0 + k < n; k++) {
+      const t = k / sr, v = g * Math.sin(2 * Math.PI * (50 + 80 * Math.exp(-t * 30)) * t) * Math.exp(-t * 12)
+      x[s0 + k] += v; lo[s0 + k] += v
+    }
+    const h = Math.round((b + 0.5) * beat * sr)
+    for (let k = 0; k < 0.04 * sr && h + k < n; k++) x[h + k] += 0.1 * Math.sin(k * 2.3) * Math.exp(-(k / sr) * 120)
+  }
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, br = bar(i)
+    x[i] += (br < 16 ? 0.5 : 1) * 0.05 * (Math.sin(2 * Math.PI * 220 * t) + Math.sin(2 * Math.PI * 261.63 * t) + Math.sin(2 * Math.PI * 329.63 * t))
+    if (br >= 16 && br < 80) { const v = 0.25 * Math.sin(2 * Math.PI * 110 * t); x[i] += v; lo[i] += v }
+  }
+  const fe = features(x, lo, sr)
+  const tempo = detectTempo(fe)
+  check('dj: tempo of a 124 BPM song', Math.abs(tempo - 124) < 0.5, String(tempo))
+  const key = detectKey(x, sr)
+  check('dj: key A minor = 8A', key.cam === '8A', key.cam)
+  const t = { id: 1, name: 'a', path: '', buf: null as unknown as AudioBuffer, dur: n / sr, peaks: new Float32Array(1), key, fe, detBpm: tempo,
+    bpm: tempo, beat: 60 / tempo, bar0: 0, cueIn: 0, introEnd: 0, outroStart: 0, outStart: 0, energy: 5, src: 'auto', segments: null } as DjTrack
+  deriveGrid(t, tempo)
+  const barLen = 4 * beat
+  check('dj: drop found at bar 16', Math.abs(t.introEnd - 16 * barLen) < 0.1, t.introEnd.toFixed(2))
+  check('dj: mix-out point at bar 80', Math.abs(t.outStart - 80 * barLen) < 0.1, t.outStart.toFixed(2))
+  check('dj: the grid starts at the first bar', t.bar0 < 0.1 && t.cueIn < 0.1, `${t.bar0.toFixed(2)} ${t.cueIn.toFixed(2)}`)
+
+  // Camelot distances and tempo differences
+  check('dj: 8A → 8B and 8A → 9A are neighbours', camDist(makeKey(9, true), makeKey(0, false)) === 1 && camDist(makeKey(9, true), makeKey(4, true)) === 1)
+  check('dj: half tempo counts as the same tempo', bpmPct({ bpm: 128 }, { bpm: 64 }) < 0.01)
+
+  // a plan with three songs
+  const mk = (id: number, pc: number, minor: boolean, b: number, energy: number): DjTrack => ({
+    ...t, id, name: `s${id}`, key: makeKey(pc, minor), bpm: b, beat: 60 / b, energy, dur: 200, bar0: 0, cueIn: 0, introEnd: 30, outroStart: 170, outStart: 160,
+  })
+  const songs = [mk(1, 9, true, 124, 8), mk(2, 0, false, 124, 4), mk(3, 2, false, 160, 9)]
+  const order = autoOrder(songs)
+  check('dj: auto order starts with the calmest song', order[0] === 2, order.join(','))
+  const why = (): string => ''
+  const tr12 = defaultTrans(songs[0], songs[1], why), tr13 = defaultTrans(songs[0], songs[2], why)
+  check('dj: fitting songs get a long blend, far tempos a hard cut', tr12.type !== 'corte' && tr12.bars >= 8 && tr13.type === 'corte')
+  const lay = layout([songs[0], songs[1]], 124, true, () => ({ type: 'fade', bars: 16, why: '' }))
+  const O = lay.items[0].out!
+  check('dj: the next song starts at the mix-out point', Math.abs(lay.items[1].st - 160) < 1e-6 && Math.abs(O.t1 - O.t0 - 16 * 4 * 60 / 124) < 1e-6)
+  const mid = (O.t0 + O.t1) / 2, [ga] = envelope(lay.items[0], mid), [gb] = envelope(lay.items[1], mid)
+  check('dj: equal-power fade in the middle of the transition', Math.abs(ga * ga + gb * gb - 1) < 1e-6)
+  check('dj: tracklist lists every song with its time', tracklist(lay).split('\n').length === 2 && tracklist(lay).startsWith('0:00'))
 }
 
 console.log(`${passed} passed, ${failed} failed`)

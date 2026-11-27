@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { view: 'stem-splitter',  icon: '✂',  labelKey: 'sidebar.stemSplitter',  fallback: 'Stem Splitter' },
   { view: 'audio-to-midi',  icon: '♪',  labelKey: 'sidebar.audioToMidi',   fallback: 'Audio → MIDI' },
   { view: 'mastering',      icon: '◎',  labelKey: 'sidebar.mastering',     fallback: 'Mastering' },
+  { view: 'dj',             icon: '◉\uFE0E', labelKey: 'sidebar.dj',            fallback: 'DJ' },
   { view: 'karaoke',        icon: '🎙', labelKey: 'sidebar.karaoke',       fallback: 'Karaoke Export' },
   { view: 'video-composer', icon: '🎬', labelKey: 'sidebar.videoComposer', fallback: 'Video Composer' },
   { view: 'ai-chat',        icon: '💬', labelKey: 'sidebar.aiChat',        fallback: 'AI Chat' },

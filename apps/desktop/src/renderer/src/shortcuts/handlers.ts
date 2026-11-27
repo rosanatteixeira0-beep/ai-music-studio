@@ -8,6 +8,7 @@ import { isPlaying, pause, play, stop } from '../audio/engine'
 import { startAnyRecording } from '../audio/midiRecord'
 import { tr } from '../i18n/tr'
 import { masterPlayer } from '../audio/master/player'
+import { useDj } from '../dj/store'
 import { newProject, openProject, saveProject, saveProjectAs } from '../project/io'
 import { narrowerGrid, nudgeStep, snapStep, tripletToggle, widerGrid } from '../edit/grid'
 import { BEAT_WIDTH } from '../components/timeline/studioLayout'
@@ -125,6 +126,7 @@ const HANDLERS: Record<string, () => void> = {
   'note.down': () => transpose(-1),
 
   'transport.playStop': () => {
+    if (useUIStore.getState().activeView === 'dj') { const d = useDj.getState(); if (d.playing) d.stop(); else void d.play(); return }
     if (useUIStore.getState().activeView === 'mastering') { if (masterPlayer.playing) masterPlayer.pause(); else { if (isPlaying()) pause(); void masterPlayer.play() } return }
     if (masterPlayer.playing) masterPlayer.pause()
     if (isPlaying()) pause(); else void play()

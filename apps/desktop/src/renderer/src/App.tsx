@@ -34,6 +34,7 @@ import { Mastering } from './components/mastering/Mastering'
 import { KaraokeExport } from './components/karaoke/KaraokeExport'
 import { watchHostDevice } from './audio/output'
 import { RackPanel } from './components/layout/RackPanel'
+import { DjView } from './components/dj/DjView'
 import { tr, trf } from './i18n/tr'
 
 // Hardware info fetched from backend
@@ -190,6 +191,7 @@ export default function App(): React.ReactElement {
       case 'create':        return <CreateMusic />
       case 'library':       return <Library />
       case 'mastering':     return <Mastering />
+      case 'dj':            return <DjView />
       case 'karaoke':       return <ComingSoon name={tr('Karaoke Export')} icon="🎙" />
       case 'cloud':         return <ComingSoon name={tr('Cloud Rendering (Pro)')} icon="☁"
         text={tr('Render on fast NVIDIA graphics cards in the cloud: a song in a few minutes, also on a PC without a strong graphics card. An optional paid extra; everything you have now stays free and runs on your own PC.')} />
@@ -200,7 +202,7 @@ export default function App(): React.ReactElement {
 
   // These views need room: they use the whole main area instead of the strip under the timeline
   const panelHeight = useUIStore((st) => st.panelHeight)
-  const FULL_VIEWS = ['create', 'library', 'mixer', 'settings', 'mastering', 'karaoke', 'stem-splitter', 'audio-to-midi', 'video-composer', 'ai-chat', 'vocal-editor', 'instruments', 'cloud']
+  const FULL_VIEWS = ['create', 'library', 'mixer', 'settings', 'mastering', 'karaoke', 'stem-splitter', 'audio-to-midi', 'video-composer', 'ai-chat', 'vocal-editor', 'instruments', 'cloud', 'dj']
   const panel = renderPanel()
   const fullView = FULL_VIEWS.includes(activeView)
 
