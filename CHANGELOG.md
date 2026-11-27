@@ -3,6 +3,21 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.103
+
+Estúdio DJ José Silva 1.0.103, based on AI Music Studio 1.0.0.
+
+- Fork updates: take in the original AI Music Studio every night and release this app
+- Estúdio DJ José Silva: name, logo and About
+- App demo: a captioned tour of every page, recorded as a video (AI chat / MCP app_demo)
+- Create music: ACE-Step 1.5 XL turbo (MIT) as its own engine
+- DJ: AI beat grid with Beat This! (CPJKU, MIT)
+- Stems with BS-RoFormer SW (audio-separator): 6 stems in the Stem Splitter, 4 for DJ stem transitions
+- DJ: keep key while matching tempo (Signalsmith Stretch, MIT)
+- Master a folder of songs from the AI chat and MCP
+- DJ page: effects, echo/riser/stem transitions, energy curves, favourite pairs, suggestions, MCP tools
+- Add DJ page: song analysis, auto order, transitions, two-deck timeline and WAV export
+
 ## 1.0.0
 
 The first stable version. Everything in the menu works, except the three items that are still marked *Coming soon* (Karaoke Export, Video Composer, Cloud Rendering).
