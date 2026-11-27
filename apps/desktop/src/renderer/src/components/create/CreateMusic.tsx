@@ -124,6 +124,7 @@ function loraFit(engine: string, family: Lora['family']): { ok: boolean; why: st
   if (engine === 'ace-step') return family === '1.5' || family === 'xl'
     ? { ok: false, why: `made for ACE-Step 1.5${family === 'xl' ? ' XL' : ''}` } : { ok: true, why: '' }
   // only LoRAs known not to fit are greyed out; an unclear one may be tried (the engine skips it with a note)
+  if (engine === 'ace-step-1.5-xl') return family === 'xl' ? { ok: true, why: '' } : { ok: false, why: family === 'v1' ? 'made for ACE-Step v1' : 'made for the 2B turbo model' }
   if (engine === 'ace-step-1.5') return family === 'xl' ? { ok: false, why: 'made for the larger XL model' }
     : family === 'v1' ? { ok: false, why: 'made for ACE-Step v1' } : { ok: true, why: '' }
   return { ok: false, why: 'this model uses no LoRA' }
@@ -444,7 +445,7 @@ export function CreateMusic(): React.ReactElement {
   }, [job, intoProject, addToProject, previewJobId])
 
   // voice previews: three short takes of the first lines with different seeds; the chosen seed makes the whole song
-  const canPreview = !p.instrumental && (p.engine === 'ace-step' || p.engine === 'ace-step-1.5')
+  const canPreview = !p.instrumental && (p.engine === 'ace-step' || p.engine === 'ace-step-1.5' || p.engine === 'ace-step-1.5-xl')
   const previewVoices = async () => {
     setError(null); setNotice(null); setJob(null)
     try {

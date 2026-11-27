@@ -66,9 +66,20 @@ def main() -> int:
         return 1
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    say(stage="load", text=f"Loading ACE-Step 1.5 on the {'graphics card' if device == 'cuda' else 'processor'}.")
+    model = req.get("model", "acestep-v15-turbo")
+    if model != "acestep-v15-turbo":
+        # another DiT (the XL series): the shared parts and that model are fetched once if they are missing
+        try:
+            from acestep.model_downloader import ensure_dit_model, ensure_main_model, get_checkpoints_dir
+            ckpt = get_checkpoints_dir()
+            say(stage="load", text=f"Checking the model {model} (the first time it downloads several GB).")
+            ensure_main_model(ckpt)
+            ensure_dit_model(model, ckpt)
+        except Exception as e:  # noqa: BLE001 - initialize_service reports what is missing
+            print(f"[models] could not prepare {model}: {type(e).__name__}: {e}", flush=True)
+    say(stage="load", text=f"Loading ACE-Step 1.5{' XL' if 'xl' in model else ''} on the {'graphics card' if device == 'cuda' else 'processor'}.")
     dit = AceStepHandler()
-    init = {"project_root": req["repo"], "config_path": req.get("model", "acestep-v15-turbo"), "device": device}
+    init = {"project_root": req["repo"], "config_path": model, "device": device}
     try:
         import inspect
         accepted = set(inspect.signature(dit.initialize_service).parameters)
