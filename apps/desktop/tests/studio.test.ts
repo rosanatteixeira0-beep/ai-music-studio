@@ -34,7 +34,7 @@ import { GENRES, generateSong, romanChord, toMode } from '../src/renderer/src/li
 import { buildMultiBank, noteNumber } from '../src/renderer/src/audio/soundbank'
 import { bassist, bassRoot, chordName, detectChords, drummer, DRUM, DRUM_STYLES, fillChords, guitarist, guitarVoicing, parseChord, parseProgression, BASS_STYLES, GUITAR_STYLES } from '../src/renderer/src/lib/band'
 import { analyze, BiquadBank, CompressorCore, crossover, LimiterCore, MultibandCore, truePeakTaps } from '../src/renderer/src/audio/master/dsp'
-import { detectKey, detectTempo, deriveGrid, features, makeKey, type DjTrack } from '../src/renderer/src/dj/analysis'
+import { applyBeatGrid, detectKey, detectTempo, deriveGrid, features, makeKey, type DjTrack } from '../src/renderer/src/dj/analysis'
 import { autoOrder, betterNext, bpmPct, camDist, defaultTrans, energyTargets, envelope, layout, tracklist } from '../src/renderer/src/dj/mix'
 
 let failed = 0
@@ -673,6 +673,15 @@ check('plugins: null and nameless entries are left out', cleanPlugins([null, { i
   check('dj: drop found at bar 16', Math.abs(t.introEnd - 16 * barLen) < 0.1, t.introEnd.toFixed(2))
   check('dj: mix-out point at bar 80', Math.abs(t.outStart - 80 * barLen) < 0.1, t.outStart.toFixed(2))
   check('dj: the grid starts at the first bar', t.bar0 < 0.1 && t.cueIn < 0.1, `${t.bar0.toFixed(2)} ${t.cueIn.toFixed(2)}`)
+
+  // an AI beat grid (Beat This!): beats every beat from 0, downbeats every bar; a little jitter
+  const tb = { ...t } as DjTrack
+  const beatsAI: number[] = [], downAI: number[] = []
+  for (let k = 0; k * beat < n / sr - 1; k++) { const x = k * beat + ((k * 7919) % 5 - 2) * 0.002; beatsAI.push(x); if (k % 4 === 0) downAI.push(x) }
+  const okAI = applyBeatGrid(tb, beatsAI, downAI)
+  check('dj: an AI beat grid is used', okAI && tb.src === 'beatthis' && Math.abs(tb.bpm - 124) < 0.01, `${okAI} ${tb.src} ${tb.bpm} ${tb.bar0.toFixed(3)}`)
+  check('dj: drop and mix-out point found on the AI grid', Math.abs(tb.introEnd - 16 * barLen) < 0.1 && Math.abs(tb.outStart - 80 * barLen) < 0.1, `${tb.introEnd.toFixed(2)} ${tb.outStart.toFixed(2)}`)
+  check('dj: a grid with too few beats is not used', !applyBeatGrid({ ...t } as DjTrack, [0, 0.5, 1], []))
 
   // Camelot distances and tempo differences
   check('dj: 8A → 8B and 8A → 9A are neighbours', camDist(makeKey(9, true), makeKey(0, false)) === 1 && camDist(makeKey(9, true), makeKey(4, true)) === 1)

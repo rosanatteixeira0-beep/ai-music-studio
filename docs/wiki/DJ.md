@@ -8,6 +8,8 @@ plays or exports the whole mix. Everything is measured on your PC.
 - Each song is analysed: **tempo** (BPM), **key** (also on the Camelot wheel, e.g. 8A), **energy** (1–10), the
   **drop** (first loud phrase) and the **mix-out point** (end of the last loud phrase), on a grid of bars and
   8-bar phrases.
+- With the engine **Beat grid (Beat This!)** (Settings → AI Engines, small) the grid comes from an AI beat and downbeat
+  tracker (Beat This!, JKU Linz, MIT) and the song shows **AI grid**; without it the page measures the grid itself.
 - Wrong tempo (double or half)? Type the right BPM in the table: the grid and the cut points are measured again.
 - **AI analysis (.json)…**: files of the All-In-One music structure analyzer (`allin1 -o out song.wav`) replace the
   grid and the sections with intro / verse / chorus / outro found by AI. The JSON must have the same name as the song.

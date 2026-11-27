@@ -48,7 +48,7 @@ export interface DjTrack {
   outroStart: number           // end of the last loud phrase
   outStart: number             // where the mix out starts (user can move it in steps of 8 bars)
   energy: number               // 1..10
-  src: 'auto' | 'allin1'
+  src: 'auto' | 'allin1' | 'beatthis'
   segments: DjSegment[] | null
   fx: DjFx
   stems: Partial<Record<StemName, AudioBuffer>> | null   // separated with Demucs (for stem transitions)
@@ -195,17 +195,20 @@ export function computeOut(t: DjTrack): number {
   return Math.max(o, t.cueIn + 4 * bl, 0)
 }
 
-/** beat grid, bars, phrases, cue points and energy for a tempo (also after the user corrects the BPM) */
-export function deriveGrid(t: DjTrack, bpm: number): void {
+/** beat grid, bars, phrases, cue points and energy for a tempo (also after the user corrects the BPM).
+ *  `fixed`: a grid found by an AI beat tracker (first beat and which of the first four beats is beat 1). */
+export function deriveGrid(t: DjTrack, bpm: number, fixed?: { first: number; bph: number }): void {
   const { e, on, fps, F } = t.fe
   const P = (60 * fps) / bpm, beat = 60 / bpm
   let bp = 0, bs = -1
-  for (let ph = 0; ph < P; ph += 0.5) {
-    let s = 0
-    for (let q = ph; q < F; q += P) s += on[Math.round(q)] || 0
-    if (s > bs) { bs = s; bp = ph }
+  if (!fixed) {
+    for (let ph = 0; ph < P; ph += 0.5) {
+      let s = 0
+      for (let q = ph; q < F; q += P) s += on[Math.round(q)] || 0
+      if (s > bs) { bs = s; bp = ph }
+    }
   }
-  const first = bp / fps
+  const first = fixed ? fixed.first : bp / fps
   const nb = Math.max(0, Math.floor((t.dur - first) / beat))
   const be = new Float32Array(nb)
   for (let k = 0; k < nb; k++) {
@@ -229,8 +232,8 @@ export function deriveGrid(t: DjTrack, bpm: number): void {
     for (let i = 1; i < g.length; i++) s += (g[i] - g[i - 1]) ** 2
     return s / Math.max(1, g.length - 1)
   }
-  let bph = 0, bn = -1
-  for (let p = 0; p < 4; p++) { const v = nov(group(be, 4, p)); if (v > bn) { bn = v; bph = p } }
+  let bph = fixed ? fixed.bph : 0, bn = -1
+  if (!fixed) for (let p = 0; p < 4; p++) { const v = nov(group(be, 4, p)); if (v > bn) { bn = v; bph = p } }
   const bars = group(be, 4, bph)
   let qph = 0, qn = -1
   for (let q = 0; q < 8; q++) { const v = nov(group(bars, 8, q)); if (v > qn) { qn = v; qph = q } }
@@ -294,6 +297,43 @@ export async function analyseTrack(id: number, name: string, path: string, buf: 
   }
   deriveGrid(t, bpm)
   return t
+}
+
+/** use the beats and downbeats of an AI beat tracker (Beat This!) as the grid; the drop and the mix-out point are
+ *  then found on it as before. Returns false when the grid is unusable (too few beats). */
+export function applyBeatGrid(t: DjTrack, beats: number[], downbeats: number[]): boolean {
+  const b = beats.filter(Number.isFinite)
+  if (b.length < 16) return false
+  const d: number[] = []
+  for (let i = 1; i < b.length; i++) d.push(b[i] - b[i - 1])
+  d.sort((x, y) => x - y)
+  // the tempo from a straight line through all beats (beat k at a + k * interval), robust to a few missed beats
+  // (numbered from neighbour to neighbour, so a slightly wrong first guess cannot add up over the song)
+  const approx = d[d.length >> 1]
+  const idx = [0]
+  for (let i = 1; i < b.length; i++) idx.push(idx[i - 1] + Math.max(1, Math.round((b[i] - b[i - 1]) / approx)))
+  const mi = idx.reduce((s, x) => s + x, 0) / idx.length, mb = b.reduce((s, x) => s + x, 0) / b.length
+  let num = 0, den = 0
+  for (let i = 0; i < b.length; i++) { num += (idx[i] - mi) * (b[i] - mb); den += (idx[i] - mi) ** 2 }
+  let bpm = 60 / (den > 0 ? num / den : approx)
+  while (bpm < 85) bpm *= 2
+  while (bpm > 170) bpm /= 2
+  if (Math.abs(bpm - Math.round(bpm)) < 0.15) bpm = Math.round(bpm)
+  const beat = 60 / bpm
+  // align the grid on the tracker's beats: the median offset of its beats from the ideal grid
+  const offs = b.map((x) => ((x % beat) + beat) % beat).sort((x, y) => x - y)
+  const first = offs[offs.length >> 1]
+  const db = downbeats.filter(Number.isFinite)
+  let bph = 0
+  if (db.length) {
+    const votes = [0, 0, 0, 0]
+    for (const x of db) votes[((Math.round((x - first) / beat) % 4) + 4) % 4]++
+    bph = votes.indexOf(Math.max(...votes))
+  }
+  deriveGrid(t, bpm, { first, bph })
+  t.src = 'beatthis'
+  t.segments = null
+  return true
 }
 
 interface Allin1Json {

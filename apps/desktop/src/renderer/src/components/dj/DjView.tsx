@@ -300,7 +300,8 @@ function Songs({ lay }: { lay: Layout }): React.ReactElement {
                 <td style={td}>
                   <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, marginRight: 8, background: i % 2 ? 'var(--blue)' : 'var(--orange)' }} />
                   {t.name}
-                  {t.src === 'allin1' && <span style={{ ...chip, marginLeft: 8 }}>{tr('AI')}</span>}
+                  {t.src === 'allin1' && <span style={{ ...chip, marginLeft: 8 }} title={tr('Sections from an All-In-One analysis')}>{tr('AI')}</span>}
+                  {t.src === 'beatthis' && <span style={{ ...chip, marginLeft: 8 }} title={tr('Beat grid from Beat This! (AI)')}>{tr('AI grid')}</span>}
                 </td>
                 <td style={tdn}>
                   <input type="number" step={0.01} min={60} max={200} defaultValue={t.bpm.toFixed(2)} key={`${t.id}-${t.bpm}`} style={{ ...num, width: 78 }}

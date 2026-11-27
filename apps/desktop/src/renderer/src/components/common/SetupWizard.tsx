@@ -7,7 +7,7 @@ import { tr, trf } from '../../i18n/tr'
 type Step = 'check' | 'package' | 'install' | 'done'
 type PackageId = 'recommended' | 'full' | 'studio'
 
-const BASE = ['core', 'torch', 'demucs', 'basicpitch', 'matchering', 'whisper']
+const BASE = ['core', 'torch', 'demucs', 'beatthis', 'basicpitch', 'matchering', 'whisper']
 const PACKAGES: Array<{ id: PackageId; title: string; text: string; groups: string[]; gbCpu: number; gbGpu: number; features: string[] }> = [
   { id: 'recommended', title: 'Recommended', text: 'Everything for producing: Studio, stem splitting, Audio → MIDI, mastering, karaoke. Music generation can be added later.',
     groups: BASE, gbCpu: 5, gbGpu: 8, features: ['Studio and mixer', 'Stem Splitter', 'Audio → MIDI', 'Mastering', 'Karaoke'] },

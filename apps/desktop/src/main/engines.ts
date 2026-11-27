@@ -31,6 +31,7 @@ const GROUP_PROBE: Record<string, string[]> = {
   core: ['fastapi'],
   torch: ['torch'],
   demucs: ['demucs'],
+  beatthis: ['beat-this'],
   basicpitch: ['basic-pitch'],
   matchering: ['matchering'],
   whisper: ['faster-whisper'],
@@ -385,6 +386,8 @@ function groupArgs(group: string, torchVariant: string): string[] | null {
     case 'core': return ['-r', join(serverDir(), 'requirements-core.txt')]
     case 'torch': return torchArgs(torchVariant)
     case 'demucs': return ['demucs']
+    // Beat This! (beat and downbeat grid for the DJ page; MIT): the published package and its few dependencies
+    case 'beatthis': return ['tqdm', 'einops', 'soxr', 'rotary-embedding-torch', 'beat-this']
     // basic-pitch still imports pkg_resources, which setuptools 81+ no longer ships
     // basic-pitch itself is installed separately with --no-deps (see installGroups): its TensorFlow dependency
     // forces NumPy 1.x, which breaks every other engine. It runs fine on its bundled ONNX model instead.
@@ -846,7 +849,7 @@ export async function installGroups(
 
   const minor = await venvPythonMinor()
   // core first, torch before anything that depends on it
-  const order = ['core', 'torch', 'demucs', 'basicpitch', 'matchering', 'whisper', 'video', 'acestep', 'musicgen', 'training', 'muscriptor']
+  const order = ['core', 'torch', 'demucs', 'beatthis', 'basicpitch', 'matchering', 'whisper', 'video', 'acestep', 'musicgen', 'training', 'muscriptor']
   const wanted = order.filter(g => g === 'core' || groups.includes(g))
   const failed: string[] = []
   for (const g of wanted) {

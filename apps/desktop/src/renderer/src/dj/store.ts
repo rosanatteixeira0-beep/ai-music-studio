@@ -1,7 +1,7 @@
 // DJ page state: the songs (analysed, kept in memory), their order, the transitions the user changed, the master
 // tempo, and the live player. The player lives here (not in the component) so it keeps a single owner.
 import { create } from 'zustand'
-import { analyseTrack, applyAllin1, allin1Name, computeOut, deriveGrid, STEMS, type DjFx, type DjTrack, type StemName } from './analysis'
+import { analyseTrack, applyAllin1, applyBeatGrid, allin1Name, computeOut, deriveGrid, STEMS, type DjFx, type DjTrack, type StemName } from './analysis'
 import { autoOrder, defaultTrans, layout, masterChain, schedule, transKey, type Curve, type Layout, type Trans } from './mix'
 import { api } from '../lib/api'
 import { loadBuffer, liveContext, isPlaying as studioPlaying, stop as stopStudio } from '../audio/engine'
@@ -95,6 +95,11 @@ export const useDj = create<DjState>((set, get) => {
         if (!buf) { set({ message: trf('Could not read {name}.', { name }) }); continue }
         try {
           const t = await analyseTrack(++uid, name, path, buf)
+          // the AI beat grid (Beat This!) when the engine runs; otherwise the page's own measurement stays
+          try {
+            const g = await api.dj.beats(path)
+            if (applyBeatGrid(t, g.beats, g.downbeats)) t.detBpm = t.bpm
+          } catch { /* engine off or not installed */ }
           const tracks = [...get().tracks, t]
           set({ tracks, order: [...get().order, t.id], masterBpm: get().masterSet ? get().masterBpm : median(tracks) })
           ok++

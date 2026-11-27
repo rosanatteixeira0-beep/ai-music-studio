@@ -263,6 +263,11 @@ export const api = {
     stop: (id: string) => post<{ stopped: boolean }>(`/train/jobs/${id}/stop`, {}),
   },
 
+  // DJ page: AI beat grid (Beat This!) for a song
+  dj: {
+    beats: (path: string) => post<{ engine: string; bpm: number | null; beats: number[]; downbeats: number[] }>('/dj/beats', { path }),
+  },
+
   samples: {
     folders: () => get<{ folders: string[]; ableton: string[] }>('/samples/folders'),
     addFolder: (path: string) => post<{ folders: string[] }>('/samples/folders', { path }),
