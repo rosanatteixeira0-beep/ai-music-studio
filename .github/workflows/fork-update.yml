@@ -1,0 +1,113 @@
+# Estúdio DJ José Silva: takes in the updates of the original AI Music Studio (pierrecinema/ai-music-studio) and
+# releases a new version of this app, which the installed app then offers as an update. The name, the logo, the
+# update address and the added functions stay: scripts/fork-merge.mjs resolves the conflicts every update brings
+# in the same files. Any other conflict stops here and opens an issue, so nothing is released half merged.
+#
+# Runs every night and on demand (Actions → "Fork: update from the original and release" → Run workflow).
+# It also releases this app's own changes (anything new under apps/ or packages/ since the last release).
+name: 'Fork: update from the original and release'
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: fork-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository != 'pierrecinema/ai-music-studio'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Take in the original's changes
+        id: merge
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/pierrecinema/ai-music-studio.git
+          git fetch --no-tags upstream main
+          echo "upstream=$(git rev-parse --short upstream/main)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Nothing new in the original."
+            echo "merged=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! git merge --no-ff --no-commit upstream/main; then
+            if ! node scripts/fork-merge.mjs; then
+              git merge --abort
+              echo "conflict=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          fi
+          git commit -m "Update from the original AI Music Studio ($(git rev-parse --short upstream/main))"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+
+      - name: A conflict needs a person
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          files=$(cat "$RUNNER_TEMP/conflicts.txt" 2>/dev/null | sed 's/^/- /')
+          gh issue create --title "Atualização do AI Music Studio original precisa de revisão (${{ steps.merge.outputs.upstream }})" \
+            --body "A atualização automática encontrou alterações do original nos mesmos sítios que esta versão mudou e parou, sem publicar nada.
+
+          Ficheiros:
+          $files
+
+          Peça ao Claude para juntar a atualização à mão (ramo main)." || true
+          exit 1
+
+      - name: Tests
+        if: steps.merge.outputs.conflict != 'true'
+        shell: bash
+        run: |
+          npx -y pnpm@9 install --frozen-lockfile --ignore-scripts
+          cd apps/desktop && npx -y pnpm@9 test && npx -y pnpm@9 typecheck
+
+      - name: New version
+        id: ver
+        if: steps.merge.outputs.conflict != 'true'
+        shell: bash
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          if [ -n "$last" ] && [ -z "$(git diff --name-only "$last" HEAD -- apps packages pnpm-lock.yaml)" ]; then
+            echo "Nothing new since $last."
+            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # the original's version with this app's build number in the patch (1.0.0 -> 1.0.1xx): always higher than
+          # the last release of this app and never one of the original's own version numbers
+          up=$(git show upstream/main:apps/desktop/package.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")
+          IFS=. read -r MA MI PA <<< "${up%%-*}"
+          v="$MA.$MI.$((PA * 1000 + 100 + GITHUB_RUN_NUMBER))"
+          node -e "const f='apps/desktop/package.json',fs=require('fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(/\"version\": \"[^\"]+\"/,'\"version\": \"$v\"'))"
+          log=$(git log --no-merges --format='- %s' ${last:+$last..}HEAD -- apps packages | head -40)
+          node -e "
+            const fs=require('fs'),f='CHANGELOG.md',s=fs.readFileSync(f,'utf8'),i=s.indexOf('\n## ');
+            const sec='## $v\n\nEstúdio DJ José Silva $v, based on AI Music Studio $up.\n\n'+process.argv[1]+'\n\n';
+            fs.writeFileSync(f, i<0 ? s+'\n'+sec : s.slice(0,i+1)+sec+s.slice(i+1))" "$log"
+          git commit -am "Release $v (AI Music Studio $up)"
+          git push origin HEAD:main
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish the Windows installer
+        if: steps.ver.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run release.yml --ref main -f version=${{ steps.ver.outputs.version }}

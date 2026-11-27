@@ -103,7 +103,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "pierrecinema",
+      "owner": "rosanatteixeira0-beep",
       "repo": "ai-music-studio"
     }
   }
