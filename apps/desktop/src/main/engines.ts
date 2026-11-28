@@ -1,5 +1,5 @@
 import { spawn, execFile, ChildProcess } from 'child_process'
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statfsSync, writeFileSync } from 'fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from 'fs'
 import { tmpdir, totalmem, cpus } from 'os'
 import https from 'https'
 import { join } from 'path'
@@ -481,11 +481,28 @@ async function installDiffRhythm(py: PythonCmd | null, log: (l: string) => void)
     if (await run(py.cmd, [...py.args, '-m', 'venv', drDir()], log) !== 0) return { ok: false, error: 'Could not create the DiffRhythm environment.' }
     await run(drPython(), ['-m', 'pip', 'install', '--upgrade', 'pip'], log)
   }
-  log('DiffRhythm pins PyTorch 2.6: installing the CUDA build for NVIDIA cards.')
-  if (await run(drPython(), ['-m', 'pip', 'install', 'torch==2.6.0', 'torchaudio==2.6.0', '--index-url', 'https://download.pytorch.org/whl/cu124'], log) !== 0) {
+  // DiffRhythm pins PyTorch 2.6, whose CUDA builds (up to 12.6) have no code for RTX 50 cards (compute capability 12):
+  // there every run stopped with "CUDA error: no kernel image is available". Those cards get PyTorch 2.7.1 with
+  // CUDA 12.8, the first version built for them, and the requirements are installed without DiffRhythm's
+  // torchaudio pin, which would pull PyTorch 2.6 back in.
+  const blackwell = ((await nvidiaCapability()) ?? 0) >= 10
+  const torchPkgs = blackwell ? ['torch==2.7.1', 'torchaudio==2.7.1'] : ['torch==2.6.0', 'torchaudio==2.6.0']
+  const torchIndex = blackwell ? cudaIndexUrl('cu128') : 'https://download.pytorch.org/whl/cu124'
+  log(blackwell
+    ? 'DiffRhythm: installing PyTorch 2.7.1 with CUDA 12.8 (needed for RTX 50 cards).'
+    : 'DiffRhythm pins PyTorch 2.6: installing the CUDA build for NVIDIA cards.')
+  if (await run(drPython(), ['-m', 'pip', 'install', ...torchPkgs, '--index-url', torchIndex], log) !== 0) {
     return { ok: false, error: 'Installing PyTorch for DiffRhythm failed (see log).' }
   }
-  if (await run(drPython(), ['-m', 'pip', 'install', '-r', join(drRepo(), 'requirements.txt')], log) !== 0) {
+  let reqArgs = ['-r', join(drRepo(), 'requirements.txt')]
+  if (blackwell) {
+    const kept = readFileSync(reqArgs[1], 'utf8').split(/\r?\n/).filter((l) => !/^\s*(torch|torchaudio)\s*([=<>!~]|$)/i.test(l))
+    const reqs = join(drDir(), 'requirements-rtx50.txt'), pins = join(drDir(), 'torch-rtx50.txt')
+    writeFileSync(reqs, kept.join('\n') + '\n')
+    writeFileSync(pins, torchPkgs.join('\n') + '\n')       // no other package may swap the PyTorch for another one
+    reqArgs = ['-r', reqs, '-c', pins]
+  }
+  if (await run(drPython(), ['-m', 'pip', 'install', ...reqArgs], log) !== 0) {
     return { ok: false, error: 'Installing the DiffRhythm packages failed (see log).' }
   }
   log('Also needed on Windows: eSpeak NG (https://github.com/espeak-ng/espeak-ng/releases, the .msi). Install it once, then DiffRhythm can sing.')
