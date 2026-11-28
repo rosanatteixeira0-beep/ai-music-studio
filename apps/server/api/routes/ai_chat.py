@@ -5,7 +5,7 @@ from typing import Literal
 
 router = APIRouter()
 
-MUSIC_SYSTEM_PROMPT = """You are an expert AI music production assistant integrated into AI Music Studio,
+MUSIC_SYSTEM_PROMPT = """You are an expert AI music production assistant integrated into Estúdio DJ José Silva (based on AI Music Studio),
 an open-source DAW. You help composers, producers and musicians with:
 - Chord progressions, melody, harmony, music theory
 - Lyrics writing and creative direction

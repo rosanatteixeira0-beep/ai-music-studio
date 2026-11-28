@@ -258,7 +258,7 @@ export function registerIpcHandlers(serverManager: ServerManager): void {
     const options = {
       defaultPath: defaultName,
       filters: [
-        { name: 'AI Music Studio Project', extensions: ['ams'] },
+        { name: 'Estúdio DJ José Silva Project', extensions: ['ams'] },
         { name: 'Audio', extensions: ['wav', 'mp3'] }
       ]
     }

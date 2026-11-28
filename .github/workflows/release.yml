@@ -82,7 +82,7 @@ jobs:
           $text = ($out -join "`n").Trim()
           if (-not $text) { throw "CHANGELOG.md has no section '## $ver'. Add what changed in this version first." }
           $static = Get-Content .github/release-notes-footer.md -Raw -Encoding utf8
-          $body = "## AI Music Studio v$ver`n`n### What's new`n`n$text`n`n$static"
+          $body = "## Estúdio DJ José Silva v$ver`n`n### What's new`n`n$text`n`n$static"
           Set-Content -Path release-notes.md -Value $body -Encoding utf8
 
       - name: Setup Node 20

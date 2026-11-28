@@ -48,9 +48,10 @@
   },
   "build": {
     "appId": "com.aimusic.studio",
-    "productName": "AI Music Studio",
+    "productName": "Estúdio DJ José Silva",
+    "executableName": "EstudioDJJoseSilva",
     "npmRebuild": false,
-    "copyright": "Copyright © 2026 pierrecinema · GPL-3.0 · github.com/pierrecinema/ai-music-studio",
+    "copyright": "Estúdio DJ José Silva · based on AI Music Studio, Copyright © 2026 pierrecinema · GPL-3.0 · github.com/pierrecinema/ai-music-studio",
     "directories": {
       "output": "../../dist"
     },
@@ -88,7 +89,7 @@
       ],
       "icon": "resources/icon.ico",
       "requestedExecutionLevel": "asInvoker",
-      "artifactName": "AIMusicStudio-Setup-${version}.${ext}"
+      "artifactName": "EstudioDJJoseSilva-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

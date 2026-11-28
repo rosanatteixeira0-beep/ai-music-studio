@@ -11,6 +11,11 @@ import { registerSoundPackHandlers } from './sound-pack'
 import { registerPluginPresetHandlers } from './plugin-presets'
 import { registerDemoCapture } from './demo-capture'
 
+// The app's data (AI engines, models, settings, sound packs) stays in %APPDATA%\desktop, where every earlier version
+// kept it, whatever the product name shown in Windows: a new name must not make the app look for its engines in a new,
+// empty folder. Set before anything reads the path (the single-instance lock and the crash log use it too).
+app.setPath('userData', join(app.getPath('appData'), 'desktop'))
+
 let mainWindow: BrowserWindow | null = null
 // Closing the window first asks the page whether the project has unsaved changes (Save / Don't save / Cancel).
 // A quit started by the app itself (update install) closes without asking.

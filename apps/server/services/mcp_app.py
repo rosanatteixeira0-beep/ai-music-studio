@@ -3,7 +3,7 @@ import mcp.types as types
 from mcp.server.lowlevel import Server
 
 
-INSTRUCTIONS = """AI Music Studio is a music app (a DAW with AI) running on the user's PC.
+INSTRUCTIONS = """Estúdio DJ José Silva (based on AI Music Studio) is a music app (a DAW with AI) running on the user's PC.
 
 The app_* tools work on the project open in the app window, like the user would, and the change shows at once:
 start with app_get_project, then change it step by step (app_new_project, app_add_track, app_add_notes, app_set_instrument,
