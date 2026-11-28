@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.2107
+
+Estúdio DJ José Silva 1.0.2107, based on AI Music Studio 1.0.2.
+
+- Singer and voice exchange run on RTX 50 graphics cards (PyTorch 2.7.1 with CUDA 12.8)
+
 ## 1.0.2106
 
 Estúdio DJ José Silva 1.0.2106, based on AI Music Studio 1.0.2.
