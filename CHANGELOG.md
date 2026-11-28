@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.1105
+
+Estúdio DJ José Silva 1.0.1105, based on AI Music Studio 1.0.1.
+
+- Windows shows the app as Estúdio DJ José Silva: installer, program name and app list
+
 ## 1.0.1104
 
 Estúdio DJ José Silva 1.0.1104, based on AI Music Studio 1.0.1.
