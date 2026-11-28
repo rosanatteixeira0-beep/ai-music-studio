@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "1.0.1105",
+  "version": "1.0.2",
   "description": "AI Music Studio - free, open-source music studio with local AI song and loop generation",
   "homepage": "https://github.com/pierrecinema/ai-music-studio",
   "author": "pierrecinema",
@@ -49,7 +49,6 @@
   "build": {
     "appId": "com.aimusic.studio",
     "productName": "Estúdio DJ José Silva",
-    "executableName": "EstudioDJJoseSilva",
     "npmRebuild": false,
     "copyright": "Estúdio DJ José Silva · based on AI Music Studio, Copyright © 2026 pierrecinema · GPL-3.0 · github.com/pierrecinema/ai-music-studio",
     "directories": {
@@ -106,6 +105,7 @@
       "provider": "github",
       "owner": "rosanatteixeira0-beep",
       "repo": "ai-music-studio"
-    }
+    },
+    "executableName": "EstudioDJJoseSilva"
   }
 }
