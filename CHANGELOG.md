@@ -18,6 +18,13 @@ Estúdio DJ José Silva 1.0.103, based on AI Music Studio 1.0.0.
 - DJ page: effects, echo/riser/stem transitions, energy curves, favourite pairs, suggestions, MCP tools
 - Add DJ page: song analysis, auto order, transitions, two-deck timeline and WAV export
 
+## 1.0.1
+
+### Fixed
+
+- **ACE-Step v1: songs failed at the very end with "TorchCodec is required for save_with_torchcodec".** New PyTorch versions (torchaudio 2.9 and newer) save audio through TorchCodec, and ACE-Step v1 saves its songs that way. The app now saves with a fallback that does not need TorchCodec, so the song is kept (GitHub issue #171).
+- **Create page starts on a model that is installed:** if ACE-Step v1 is not installed but ACE-Step 1.5 is, the Create page now starts on ACE-Step 1.5 instead of showing "Engine not installed" (GitHub issues #168, #170).
+
 ## 1.0.0
 
 The first stable version. Everything in the menu works, except the three items that are still marked *Coming soon* (Karaoke Export, Video Composer, Cloud Rendering).
