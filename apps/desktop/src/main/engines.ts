@@ -509,6 +509,26 @@ async function installDiffRhythm(py: PythonCmd | null, log: (l: string) => void)
   return { ok: true }
 }
 
+// The singer (and the voice exchange, which runs in its environment) uses PyTorch 2.2. Its CUDA 12.1 build has no code
+// for RTX 50 cards (compute capability 12): there singing stopped with "CUDA error: no kernel image is available".
+// Those cards get PyTorch 2.7.1 with CUDA 12.8, the first version built for them. Also run when only the voice
+// exchange is installed again, so an older singer environment is brought up to date. Returns a pip constraints file
+// that keeps this PyTorch while the other packages are installed.
+async function installSingerTorch(torchVariant: string, log: (l: string) => void): Promise<{ ok: true; pins: string } | { ok: false; error: string }> {
+  const blackwell = torchVariant === 'cuda' && ((await nvidiaCapability()) ?? 0) >= 10
+  const pkgs = blackwell ? ['torch==2.7.1', 'torchaudio==2.7.1'] : ['torch==2.2.2', 'torchaudio==2.2.2']
+  const index = torchVariant !== 'cuda' ? 'https://download.pytorch.org/whl/cpu' : blackwell ? cudaIndexUrl('cu128') : cudaIndexUrl('cu121')
+  log(blackwell
+    ? 'The singer uses PyTorch 2.7.1 with CUDA 12.8 (needed for RTX 50 cards, about 3 GB).'
+    : `The singer uses PyTorch 2.2 (${torchVariant === 'cuda' ? 'NVIDIA graphics card, about 2.5 GB' : 'processor, about 200 MB'}).`)
+  if (await run(singerPython(), ['-m', 'pip', 'install', ...pkgs, '--index-url', index], log) !== 0) {
+    return { ok: false, error: 'Installing PyTorch for the singer failed (see log).' }
+  }
+  const pins = join(singerDir(), 'torch-pins.txt')
+  writeFileSync(pins, pkgs.join('\n') + '\n')
+  return { ok: true, pins }
+}
+
 async function installSinger(py: PythonCmd | null, torchVariant: string, log: (l: string) => void): Promise<{ ok: boolean; error?: string }> {
   if (!py) return { ok: false, error: 'Python 3.10 to 3.12 was not found.' }
   const minor = Number(py.version.split('.')[1])
@@ -519,14 +539,11 @@ async function installSinger(py: PythonCmd | null, torchVariant: string, log: (l
     if (await run(py.cmd, [...py.args, '-m', 'venv', singerDir()], log) !== 0) return { ok: false, error: 'Could not create the singer environment.' }
     await run(singerPython(), ['-m', 'pip', 'install', '--upgrade', 'pip'], log)
   }
-  const index = torchVariant === 'cuda' ? 'https://download.pytorch.org/whl/cu121' : 'https://download.pytorch.org/whl/cpu'
-  log(`Step 2/4: PyTorch 2.2 (${torchVariant === 'cuda' ? 'about 2.5 GB' : 'about 200 MB'})`)
-  log(`The singer uses PyTorch 2.2 (${torchVariant === 'cuda' ? 'NVIDIA graphics card' : 'processor'}).`)
-  if (await run(singerPython(), ['-m', 'pip', 'install', 'torch==2.2.2', 'torchaudio==2.2.2', '--index-url', index], log) !== 0) {
-    return { ok: false, error: 'Installing PyTorch for the singer failed (see log).' }
-  }
+  log('Step 2/4: PyTorch for the singer')
+  const torch = await installSingerTorch(torchVariant, log)
+  if (!torch.ok) return torch
   log('Step 3/4: the singer\'s packages')
-  if (await run(singerPython(), ['-m', 'pip', 'install', 'numpy<2', 'transformers==4.41.2', 'accelerate==1.0.1', 'omegaconf==2.3.0',
+  if (await run(singerPython(), ['-m', 'pip', 'install', '-c', torch.pins, 'numpy<2', 'transformers==4.41.2', 'accelerate==1.0.1', 'omegaconf==2.3.0',
     'librosa==0.10.2.post1', 'soundfile', 'scipy', 'einops', 'huggingface_hub>=0.23,<0.26'], log) !== 0) {
     return { ok: false, error: 'Installing the singer packages failed (see log).' }
   }
@@ -557,8 +574,10 @@ async function installVoiceChange(py: PythonCmd | null, torchVariant: string, lo
     const r = await installSinger(py, torchVariant, log)
     if (!r.ok) return r
   }
-  log('Step 1/3: packages')
-  if (await run(singerPython(), ['-m', 'pip', 'install', 'munch==4.0.0', 'matplotlib', 'einops'], log) !== 0) {
+  log('Step 1/3: PyTorch and packages')
+  const torch = await installSingerTorch(torchVariant, log)
+  if (!torch.ok) return torch
+  if (await run(singerPython(), ['-m', 'pip', 'install', '-c', torch.pins, 'munch==4.0.0', 'matplotlib', 'einops'], log) !== 0) {
     return { ok: false, error: 'Installing the voice exchange packages failed (see log).' }
   }
   const d = seedvcDir()
