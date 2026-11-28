@@ -550,6 +550,20 @@ def lyrics_to_lrc(lyrics: str, seconds: int) -> str:
     return "\n".join(out) + "\n"
 
 
+def _dr_error(tail: list[str]) -> str:
+    """The message for a failed DiffRhythm run. A CUDA error ends with three general lines ("CUDA kernel errors might
+    be asynchronously reported...", "For debugging consider...", "Compile with TORCH_USE_CUDA_DSA..."): the line that
+    says what went wrong comes before them, so it is looked for instead of showing only the last three lines."""
+    cuda = next((l for l in tail if "CUDA error" in l or "no kernel image" in l), None)
+    if cuda and "no kernel image" in cuda:
+        return (cuda + " | The PyTorch in the DiffRhythm environment does not support this graphics card (RTX 50 cards "
+                "need a CUDA 12.8 build). Install DiffRhythm again in Settings > AI Engines: it then gets a PyTorch "
+                "that fits the card.")
+    if cuda:
+        return cuda
+    return " | ".join(tail[-3:])
+
+
 def generate_diffrhythm(prompt: str, lyrics: str, seconds: int, wav_path: str, on_stage=None, on_step=None,
                         log=print, on_proc=None) -> float:
     """Run DiffRhythm's infer.py. Returns the length of the written song in seconds."""
@@ -618,7 +632,7 @@ def generate_diffrhythm(prompt: str, lyrics: str, seconds: int, wav_path: str, o
     code = proc.wait()
     produced = os.path.join(out_dir, "output.wav")
     if code != 0 or not os.path.exists(produced):
-        raise RuntimeError("DiffRhythm failed: " + " | ".join(tail[-3:]))
+        raise RuntimeError("DiffRhythm failed: " + _dr_error(tail))
     shutil.copyfile(produced, wav_path)
     shutil.rmtree(work, ignore_errors=True)
     with wave.open(wav_path, "rb") as w:
