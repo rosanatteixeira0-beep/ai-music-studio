@@ -27,7 +27,7 @@ export function HardwareTab(): React.ReactElement {
     const eng = await window.api.engines.status().catch(() => null)
     const log = await window.api.server.logTail().catch(() => '')
     const text = [
-      `AI Music Studio v${__APP_VERSION__}`,
+      `Estúdio DJ José Silva v${__APP_VERSION__}`,
       '',
       '== Hardware ==',
       cap,

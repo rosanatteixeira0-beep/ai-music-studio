@@ -15,7 +15,7 @@ export async function buildReport(note: string): Promise<string> {
     window.api.feedback.crashTail().catch(() => '')
   ])
   const lines = [
-    `AI Music Studio v${__APP_VERSION__}`,
+    `Estúdio DJ José Silva v${__APP_VERSION__}`,
     `Windows: ${navigator.userAgent}`,
     '',
     '== What happened ==',

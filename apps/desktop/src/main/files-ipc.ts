@@ -52,7 +52,7 @@ function tail(path: string, maxBytes: number): string {
 function collectDiag(extra: string): string {
   const logs = join(app.getPath('userData'), 'logs')
   return [
-    `AI Music Studio v${app.getVersion()} · ${process.platform} ${process.getSystemVersion?.() ?? ''} · ${new Date().toISOString()}`,
+    `Estúdio DJ José Silva v${app.getVersion()} · ${process.platform} ${process.getSystemVersion?.() ?? ''} · ${new Date().toISOString()}`,
     `Detailed log: ${diagEnabled() ? 'on' : 'off'}`,
     '',
     extra,
@@ -83,7 +83,7 @@ const autosavePath = (): string => join(app.getPath('userData'), 'autosave.ams')
 export function registerFileHandlers(): void {
   // ── projects ────────────────────────────────────────────────────────────────
   ipcMain.handle('project:open-dialog', async (e) => {
-    const options = { filters: [{ name: 'AI Music Studio Project', extensions: ['ams'] }], properties: ['openFile' as const] }
+    const options = { filters: [{ name: 'Estúdio DJ José Silva Project', extensions: ['ams'] }], properties: ['openFile' as const] }
     const w = win(e)
     const r = w ? await dialog.showOpenDialog(w, options) : await dialog.showOpenDialog(options)
     const path = r.filePaths[0]
@@ -92,7 +92,7 @@ export function registerFileHandlers(): void {
   })
   ipcMain.handle('project:read', (_, path: string) => readFileSync(path, 'utf-8'))
   ipcMain.handle('project:save-dialog', async (e, defaultName: string) => {
-    const options = { defaultPath: defaultName, filters: [{ name: 'AI Music Studio Project', extensions: ['ams'] }] }
+    const options = { defaultPath: defaultName, filters: [{ name: 'Estúdio DJ José Silva Project', extensions: ['ams'] }] }
     const w = win(e)
     const r = w ? await dialog.showSaveDialog(w, options) : await dialog.showSaveDialog(options)
     if (!r.filePath) return null

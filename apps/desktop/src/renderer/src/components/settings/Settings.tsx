@@ -142,7 +142,7 @@ function UpdatesTab(): React.ReactElement {
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div>
         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
-          {tr('AI Music Studio Updates')}
+          {tr('Updates')}
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
           {tr('Updates are looked for automatically and downloaded in the background.')}

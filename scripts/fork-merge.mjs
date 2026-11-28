@@ -45,6 +45,8 @@ function mergePackage(oursText, theirsText) {
   out.build = { ...t.build }
   if (o.build?.publish) out.build.publish = o.build.publish                    // updates come from this fork
   if (o.build?.nsis?.shortcutName) out.build.nsis = { ...t.build?.nsis, shortcutName: o.build.nsis.shortcutName }
+  for (const k of ['productName', 'executableName', 'copyright']) if (o.build?.[k]) out.build[k] = o.build[k]   // this app's name in Windows
+  if (o.build?.win?.artifactName) out.build.win = { ...t.build?.win, artifactName: o.build.win.artifactName }
   return JSON.stringify(out, null, 2) + '\n'
 }
 

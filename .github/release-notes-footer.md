@@ -1,5 +1,5 @@
 ### Install
-Download `AIMusicStudio-Setup-*.exe` below and run it. The installer is not code-signed yet: Windows SmartScreen may warn, choose "More info" then "Run anyway".
+Download `EstudioDJJoseSilva-Setup-*.exe` below and run it. The installer is not code-signed yet: Windows SmartScreen may warn, choose "More info" then "Run anyway".
 
 ### First start: setup assistant
 On the first start a setup assistant checks the computer (graphics card, memory, free space) and installs the chosen package with one click: *Recommended*, *Everything* or *Studio only*. Nothing to do by hand: if the PC has no fitting Python, the app sets up its own Python 3.11. Later changes: **Settings → AI Engines**.
