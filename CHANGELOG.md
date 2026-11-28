@@ -3,6 +3,13 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.2106
+
+Estúdio DJ José Silva 1.0.2106, based on AI Music Studio 1.0.2.
+
+- DiffRhythm runs on RTX 50 graphics cards (PyTorch 2.7.1 with CUDA 12.8)
+- 1.0.2: report a problem on GitHub in two clicks, crash prompt at the next start; remove the unfinished VST3 bridge package
+
 ## 1.0.1105
 
 Estúdio DJ José Silva 1.0.1105, based on AI Music Studio 1.0.1.
