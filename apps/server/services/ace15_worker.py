@@ -20,6 +20,20 @@ import sys
 import wave
 
 
+
+def _missing_shards(model_dir: str) -> list:
+    """The weight files that the model's index names but that are not on the disk (an interrupted download)."""
+    import json
+    index = os.path.join(model_dir, "model.safetensors.index.json")
+    if not os.path.isfile(index):
+        return []
+    try:
+        with open(index, encoding="utf-8") as f:
+            files = sorted(set(json.load(f).get("weight_map", {}).values()))
+    except (OSError, ValueError):
+        return []
+    return [n for n in files if not os.path.isfile(os.path.join(model_dir, n))]
+
 def say(**kw) -> None:
     print(json.dumps(kw), flush=True)
 
@@ -74,7 +88,27 @@ def main() -> int:
             ckpt = get_checkpoints_dir()
             say(stage="load", text=f"Checking the model {model} (the first time it downloads several GB).")
             ensure_main_model(ckpt)
-            ensure_dit_model(model, ckpt)
+            ok, msg = ensure_dit_model(model, ckpt)
+            print(f"[models] {model}: {msg}", flush=True)
+            # ACE-Step counts a model as present as soon as its index file is there, also when the download stopped
+            # before every part of the weights arrived ("No such file or directory: ...model-00001-of-00004
+            # .safetensors"). Then the missing parts are fetched again (files already complete are kept).
+            missing = _missing_shards(os.path.join(str(ckpt), model))
+            if missing:
+                say(stage="load", text=f"The model {model} was not completely downloaded ({len(missing)} parts "
+                                       "missing): downloading the rest (several GB, only this once).")
+                from acestep.model_downloader import download_submodel
+                ok, msg = download_submodel(model, ckpt, force=True)
+                print(f"[models] {model} again: {msg}", flush=True)
+                missing = _missing_shards(os.path.join(str(ckpt), model))
+                if not ok or missing:
+                    say(error=f"The model {model} could not be downloaded completely ({msg}). Check the internet "
+                              "connection and the free space on the drive, then press Create again: the download "
+                              "continues where it stopped.")
+                    return 1
+            elif not ok:
+                say(error=f"The model {model} could not be downloaded: {msg}")
+                return 1
         except Exception as e:  # noqa: BLE001 - initialize_service reports what is missing
             print(f"[models] could not prepare {model}: {type(e).__name__}: {e}", flush=True)
     say(stage="load", text=f"Loading ACE-Step 1.5{' XL' if 'xl' in model else ''} on the {'graphics card' if device == 'cuda' else 'processor'}.")
