@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3112
+
+Estúdio DJ José Silva 1.0.3112, based on AI Music Studio 1.0.3.
+
+- Create music: HeartMuLa 3B, songs with vocals up to 4 minutes (experimental, NVIDIA)
+
 ## 1.0.3111
 
 Estúdio DJ José Silva 1.0.3111, based on AI Music Studio 1.0.3.
