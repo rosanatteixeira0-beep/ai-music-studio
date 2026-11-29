@@ -23,6 +23,7 @@ Make songs and loops with AI on your own PC. Three modes at the top right: **Sim
 | AudioLDM 2, MusicLDM | short instrumental clips (research models) |
 | ACE-Step 1.5 XL turbo / XL SFT | the larger XL model (NVIDIA): turbo (8 steps) for drafts, SFT (32 to 100 steps, about 6 times slower) for the highest quality |
 | DiffRhythm 1.2 (experimental) | songs with vocals in one step, NVIDIA 8 GB+ only |
+| LeVo 2 large (experimental) | Tencent SongGeneration v2 through LeVo2.cpp (native, no Python): songs with vocals up to 4:30, NVIDIA only. Style as comma-separated tags. Research, academic and education use only: no commercial use |
 | HeartMuLa 3B (experimental) | songs with vocals up to 4 minutes, NVIDIA about 10 GB+ (16 GB recommended). Style as short comma-separated tags. Apache 2.0. Languages listed by the authors: English, Chinese, Japanese, Korean, Spanish |
 | MiniMax-Music3 (experimental) | songs with vocals up to 5 minutes, NVIDIA 8 GB+ only (below 22 GB slower). Style as three lines: Genre/BPM/Key, Vocals, Arrangement. Licence: commercial use with conditions (show the model name, music you publish must say it is machine-generated) |
 
