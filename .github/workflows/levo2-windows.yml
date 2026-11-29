@@ -41,9 +41,9 @@ jobs:
         shell: bash
         working-directory: levo
         # utf8proc is compiled into levo-core, not used as a DLL: without UTF8PROC_STATIC its header marks every
-        # function dllimport and MSVC stops with C2491. CL is read by the MSVC compiler on every call.
+        # function dllimport and MSVC stops with C2491. CL is read by the MSVC compiler on every call (with "-", because Git Bash turns a leading "/" into a path).
         env:
-          CL: /DUTF8PROC_STATIC
+          CL: -DUTF8PROC_STATIC
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T cuda="$CUDA_PATH" \
             -DGGML_CUDA=ON -DGGML_CUDA_NCCL=OFF -DLEVO_BUILD_TESTS=OFF -DBUILD_TESTING=OFF \
