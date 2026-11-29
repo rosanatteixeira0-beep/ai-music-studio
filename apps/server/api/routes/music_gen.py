@@ -1087,7 +1087,7 @@ def _ace15_lora(req: "GenerateMusicRequest", warnings: list[str]) -> dict | None
         if not entry:
             warnings.append(f"LoRA '{u.id}' not found, skipped.")
             continue
-        path, why = ace15_adapter(entry, warnings, prepare=True, xl=req.engine == "ace-step-1.5-xl")
+        path, why = ace15_adapter(entry, warnings, prepare=True, xl=req.engine in ("ace-step-1.5-xl", "ace-step-1.5-xl-sft"))
         if path:
             usable.append((entry, path, u.strength))
         else:
@@ -1142,8 +1142,11 @@ def _run_ace15_job(job_id: str, req: GenerateMusicRequest) -> None:
                     "instrumental": req.instrumental, "seconds": min(600, duration + (0 if req.preview else ACE15_TAIL)),
                     "bpm": req.bpm, "key": req.key,
                     "time_signature": (req.time_signature or "").split("/")[0], "language": req.language,
-                    "seed": seeds[0], "steps": 8, **(lora or {}),
-                    **({"model": "acestep-v15-xl-turbo"} if req.engine == "ace-step-1.5-xl" else {})}
+                    "seed": seeds[0], **(lora or {}),
+                    # turbo models: 8 steps, shift 3; XL SFT: guidance (CFG) and 32-100 steps (50 recommended)
+                    **({"model": "acestep-v15-xl-sft", "steps": min(max(req.steps, 32), 100), "shift": 1.0}
+                       if req.engine == "ace-step-1.5-xl-sft" else
+                       {"model": "acestep-v15-xl-turbo", "steps": 8} if req.engine == "ace-step-1.5-xl" else {"steps": 8})}
 
             def done(i: int, secs: float) -> None:
                 wav = wavs[i]
@@ -1176,7 +1179,7 @@ def _run_ace15_job(job_id: str, req: GenerateMusicRequest) -> None:
 
 
 def _run_engine_job(job_id: str, req: GenerateMusicRequest) -> None:
-    if req.engine in ("ace-step-1.5", "ace-step-1.5-xl"):
+    if req.engine in ("ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft"):
         return _run_ace15_job(job_id, req)
     if req.engine == "diffrhythm":
         return _run_dr_job(job_id, req)
@@ -1318,7 +1321,7 @@ async def generate_music(req: GenerateMusicRequest):
     if req.acapella:
         if not req.lyrics.strip():
             raise HTTPException(400, "A cappella needs lyrics: write the text that should be sung.")
-        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "diffrhythm"):
+        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft", "diffrhythm"):
             raise HTTPException(400, "A cappella needs a model that can sing: choose ACE-Step, ACE-Step 1.5 or DiffRhythm.")
         req.instrumental = False
         req.negative_prompt = ", ".join(p for p in (req.negative_prompt.strip(), ACAPELLA_NEGATIVE) if p)
