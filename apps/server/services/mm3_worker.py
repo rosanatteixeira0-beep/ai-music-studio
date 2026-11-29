@@ -24,11 +24,16 @@ def main() -> int:
     manager = ComponentsManager()
     manager.enable_auto_cpu_offload(device="cuda")
     pipe = ModularPipeline.from_pretrained(MODEL, components_manager=manager)
+    print("STAGE load Loading the model into memory", flush=True)
     pipe.load_components(dtype=torch.bfloat16)
     if req.get("low_vram", True):
         from diffusers.hooks import apply_group_offloading
+        # use_stream=True pins the whole language model (~17 GB) in page-locked RAM; on Windows with 32 GB that
+        # fails with "CUDA error: out of memory" (seen on an RTX 5060 Ti 16 GB). Without streams nothing is pinned:
+        # a little slower, but it fits.
+        print("STAGE load Spreading the language model between RAM and graphics card", flush=True)
         apply_group_offloading(pipe.language_model, onload_device=torch.device("cuda"),
-                               offload_type="leaf_level", use_stream=True)
+                               offload_type="leaf_level", use_stream=False)
     print("STAGE render Composing the song", flush=True)
     audio = pipe(
         prompt=req["prompt"],
