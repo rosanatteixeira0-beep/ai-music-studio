@@ -125,6 +125,20 @@ export function hasSinger(): boolean {
   return existsSync(singerPython()) && existsSync(join(singerModels(), 'SoulX-Singer', 'model.pt')) && whisper
 }
 
+// MiniMax-Music3: full songs with vocals (diffusers ModularPipeline). Its own environment, because the model card
+// asks for diffusers from a commit of an unmerged pull request (#14456), which must not change the main environment.
+export function mm3Dir(): string {
+  return join(app.getPath('userData'), 'engines', 'venv-mm3')
+}
+
+export function mm3Python(): string {
+  return join(mm3Dir(), 'Scripts', 'python.exe')
+}
+
+export function hasMm3(): boolean {
+  return existsSync(mm3Python()) && existsSync(join(mm3Dir(), 'installed.txt'))
+}
+
 export function hasDr(): boolean {
   return existsSync(drPython()) && existsSync(join(drRepo(), 'infer', 'infer.py'))
 }
@@ -335,6 +349,7 @@ export async function getStatus(serverReady: boolean): Promise<EngineStatus> {
   for (const [g, names] of Object.entries(GROUP_PROBE)) installed[g] = names.some((n) => have.has(n))
   installed.gpuamd = hasDml()
   installed.diffrhythm = hasDr()
+  installed.minimax3 = hasMm3()
   installed.singer = hasSinger()
   installed.voicechange = hasVoiceChange()
   installed.ace15 = hasAce15()
@@ -461,6 +476,37 @@ export function cancelInstall(): void {
 
 export function isInstalling(): boolean {
   return running !== null
+}
+
+// diffusers at the commit the MiniMax-Music3 model card names (until its pull request #14456 is merged)
+const MM3_DIFFUSERS = 'git+https://github.com/huggingface/diffusers@dafe3733fcfdbf3c48915fe77be3aef65b5d6a2d'
+
+async function installMiniMax3(py: PythonCmd | null, log: (l: string) => void): Promise<{ ok: boolean; error?: string }> {
+  if (!py) return { ok: false, error: 'Python 3.10 to 3.12 was not found.' }
+  const git = await capture('git', ['--version'], 8000)
+  if (git.code !== 0) return { ok: false, error: 'Git is needed once to fetch the diffusers version MiniMax-Music3 needs. Install Git and try again.' }
+  const cap = await nvidiaCapability()
+  if (cap === null) return { ok: false, error: 'MiniMax-Music3 needs an NVIDIA graphics card (CUDA).' }
+  if (!existsSync(mm3Python())) {
+    mkdirSync(join(mm3Dir(), '..'), { recursive: true })
+    if (await run(py.cmd, [...py.args, '-m', 'venv', mm3Dir()], log) !== 0) return { ok: false, error: 'Could not create the MiniMax-Music3 environment.' }
+    await run(mm3Python(), ['-m', 'pip', 'install', '--upgrade', 'pip'], log)
+  }
+  // RTX 50 cards (compute capability 12) need a CUDA 12.8 build of PyTorch, older cards work with CUDA 12.6
+  const tag = cap >= 10 ? 'cu128' : 'cu126'
+  log(`MiniMax-Music3: PyTorch 2.7.1 with CUDA ${tag === 'cu128' ? '12.8' : '12.6'} (about 3 GB).`)
+  if (await run(mm3Python(), ['-m', 'pip', 'install', 'torch==2.7.1', 'torchaudio==2.7.1', '--index-url', cudaIndexUrl(tag)], log) !== 0) {
+    return { ok: false, error: 'Installing PyTorch for MiniMax-Music3 failed (see log).' }
+  }
+  const pins = join(mm3Dir(), 'torch-pins.txt')
+  writeFileSync(pins, 'torch==2.7.1\ntorchaudio==2.7.1\n')
+  log('MiniMax-Music3: diffusers (the version the model card names), transformers, accelerate, soundfile.')
+  if (await run(mm3Python(), ['-m', 'pip', 'install', '-c', pins, MM3_DIFFUSERS, 'transformers', 'accelerate', 'soundfile'], log) !== 0) {
+    return { ok: false, error: 'Installing the MiniMax-Music3 packages failed (see log).' }
+  }
+  writeFileSync(join(mm3Dir(), 'installed.txt'), MM3_DIFFUSERS + '\n')
+  log('MiniMax-Music3 is installed. The model itself (many GB) downloads on the first song.')
+  return { ok: true }
 }
 
 async function installDiffRhythm(py: PythonCmd | null, log: (l: string) => void): Promise<{ ok: boolean; error?: string }> {
@@ -965,6 +1011,11 @@ export async function installGroups(
     log('=== voicechange (a song sung by a built-in voice) ===')
     const r = await installVoiceChange(py, torchVariant, log)
     if (!r.ok) { failed.push('voicechange'); log(r.error ?? 'failed') }
+  }
+  if (groups.includes('minimax3')) {
+    log('=== minimax3 (MiniMax-Music3: full songs, needs an NVIDIA card) ===')
+    const r = await installMiniMax3(py, log)
+    if (!r.ok) { failed.push('minimax3'); log(r.error ?? 'failed') }
   }
   if (groups.includes('diffrhythm')) {
     log('=== diffrhythm (full songs in one go, needs an NVIDIA card) ===')

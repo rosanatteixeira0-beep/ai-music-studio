@@ -61,6 +61,16 @@ ENGINES: list[EngineInfo] = [
                "on real hardware by the developer: feedback welcome.",
                "Apache-2.0 (code and DiT weights)", True, 285, 16, 8, "not supported on a CPU by the authors", True,
                "ASLP-lab/DiffRhythm-1_2-full", "Needs an NVIDIA graphics card with 8 GB or more."),
+    EngineInfo("minimax-music3", "MiniMax-Music3 (vocals, up to 5 min, NVIDIA, experimental)", "built-in",
+               "Full songs with vocals from your lyrics and a style description, up to 5 minutes, 32 kHz stereo. "
+               "Write the style as three lines: 'Genre: ... BPM: ... Key: ... mood', 'Vocals: ...', 'Arrangement: "
+               "...'. Its licence allows commercial use with conditions: the product shows the name MiniMax-Music3, "
+               "and music you publish must say clearly that it is machine-generated. Written from the model card "
+               "and not yet tested on real hardware by the developer: feedback welcome.",
+               "MiniMax-Music3 licence (commercial with conditions: show the model name, label published "
+               "content as machine-generated; over 20 million US dollars revenue needs written permission)",
+               True, 300, 16, 8, "not supported on a CPU by the authors", True,
+               "MiniMaxAI/MiniMax-Music3", "Needs an NVIDIA graphics card with 8 GB or more."),
     EngineInfo("audioldm2-music", "AudioLDM 2 (music)", "built-in",
                "Music clips of about 10 s from a text description (latent diffusion). Takes LoRA training well, "
                "see the AudioLDM LoRA paper in the manual.",
@@ -120,6 +130,17 @@ def rate(e: EngineInfo, m: Machine) -> dict:
             why = "" if m.vram_gb >= 12 else "8 GB is the stated minimum (with chunked decoding)."
             if dr_python() is None:
                 why = (why + " Not installed yet: Settings → AI Engines → DiffRhythm.").strip()
+    if e.id == "minimax-music3":
+        if not m.cuda:
+            status = "unavailable"
+            why = "Needs an NVIDIA graphics card with CUDA (the authors name nothing for CPU or AMD)."
+        elif m.vram_gb < 8:
+            status, why = "unavailable", f"Needs at least 8 GB graphics memory; this GPU has {m.vram_gb:g} GB."
+        else:
+            status = "ready" if m.vram_gb >= 22 else "slow"
+            why = "" if m.vram_gb >= 22 else "Below 22 GB the language model is streamed layer by layer: it fits, but is slower."
+        if mm3_python() is None:
+            why = (why + " Not installed yet: Settings → AI Engines → MiniMax-Music3.").strip()
     if e.id in ("ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft") and ace15_python() is None and status != "unavailable":
         why = (why + " Not installed yet: Settings → AI Engines → ACE-Step 1.5.").strip()
     gpu_note = ""
@@ -531,6 +552,92 @@ def explain_memory_error(text: str) -> str:
                 "space) -> Set -> OK, then restart Windows. Close other programs while the song is made. "
                 "(Windows: " + text[-160:] + ")")
     return text
+
+
+def mm3_python() -> str | None:
+    p = os.environ.get("AMS_MM3_PYTHON")
+    return p if p and os.path.exists(p) else None
+
+
+def mm3_lyrics(lyrics: str) -> str:
+    """MiniMax-Music3 reads section tags such as [verse] and [chorus], each on its own line. Notes inside a tag
+    ("[Verse - Ela, suave]") are dropped: performance notes belong in the style description."""
+    import re
+    out = []
+    for line in (lyrics or "").splitlines():
+        s = line.strip()
+        m = re.fullmatch(r"\[([^\]]+)\]", s)
+        if m:
+            name = re.split(r"\s+[-–:(]\s*|\s*[-–:(]\s+", m.group(1).strip())[0].strip().lower()
+            out.append(f"[{name}]")
+        else:
+            out.append(s)
+    return "\n".join(out).strip()
+
+
+def generate_minimax3(prompt: str, lyrics: str, seconds: float, seed: int, wav_path: str, on_stage=None,
+                      on_step=None, log=print, on_proc=None, low_vram: bool = True) -> float:
+    """Run MiniMax-Music3 in its own environment. Returns the length of the written song in seconds."""
+    import json
+    import re
+    import subprocess
+    import tempfile
+    import wave
+
+    py = mm3_python()
+    if not py:
+        raise RuntimeError("MiniMax-Music3 is not installed. Open Settings → AI Engines, tick MiniMax-Music3 and "
+                           "press Install selected.")
+    text = mm3_lyrics(lyrics)
+    if not text:
+        raise RuntimeError("MiniMax-Music3 sings your lyrics: please enter lyrics with section tags like [verse].")
+    work = tempfile.mkdtemp(prefix="ams_mm3_")
+    req_path = os.path.join(work, "request.json")
+    with open(req_path, "w", encoding="utf-8") as f:
+        json.dump({"prompt": prompt or "Genre: pop.", "lyrics": text, "seconds": max(10.0, min(float(seconds), 300.0)),
+                   "seed": int(seed), "out": wav_path, "low_vram": low_vram}, f)
+    worker = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mm3_worker.py")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    proc = subprocess.Popen([py, worker, req_path], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, encoding="utf-8", errors="replace",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if on_proc:
+        on_proc(proc)
+    tail: list[str] = []
+    bar = re.compile(r"(\d+)/(\d+)\s*\[")
+    rendering = False
+    buf = ""
+    assert proc.stdout is not None
+    try:
+        while True:                                     # tqdm redraws its line with \r
+            ch = proc.stdout.read(1)
+            if ch == "":
+                break
+            if ch not in ("\r", "\n"):
+                buf += ch
+                continue
+            line, buf = buf.strip(), ""
+            if not line:
+                continue
+            tail.append(line[-300:])
+            del tail[:-30]
+            log("[MiniMax-Music3] " + line[:300])
+            if line.startswith("STAGE ") and on_stage:
+                _, st, tx = line.split(" ", 2)
+                rendering = st == "render"
+                on_stage(st, tx)
+            m = bar.search(line)
+            if m and on_step and rendering:
+                on_step(int(m.group(1)), int(m.group(2)))
+    except BaseException:
+        proc.kill()
+        raise
+    code = proc.wait()
+    if code != 0 or not os.path.exists(wav_path):
+        err = next((l for l in reversed(tail) if l.startswith("ERROR:")), None)
+        raise RuntimeError("MiniMax-Music3 failed: " + (err[6:].strip() if err else _dr_error(tail).replace("DiffRhythm", "MiniMax-Music3")))
+    with wave.open(wav_path, "rb") as w:
+        return w.getnframes() / float(w.getframerate())
 
 
 def dr_python() -> str | None:
