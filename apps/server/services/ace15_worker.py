@@ -203,7 +203,7 @@ def render(dit, llm, req: dict, take: dict, GenerationParams, GenerationConfig, 
         "duration": float(req["seconds"]),
         "inference_steps": int(req.get("steps", 8)),
         "seed": seed,
-        "shift": 3.0,                                              # recommended for the turbo model
+        "shift": float(req.get("shift", 3.0)),                     # 3 is recommended for the turbo models
         "thinking": False,
         "use_cot_metas": False,
         "use_cot_caption": False,

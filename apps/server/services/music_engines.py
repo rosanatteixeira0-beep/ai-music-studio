@@ -84,6 +84,14 @@ ENGINES: list[EngineInfo] = [
                "MIT (model card of ACE-Step/acestep-v15-xl-turbo)", True, 600, 16, 16,
                "very slow on a CPU; meant for an NVIDIA card", True, "ACE-Step/acestep-v15-xl-turbo",
                "Install ACE-Step 1.5 in Settings → AI Engines; choose the CUDA variant of PyTorch."),
+    EngineInfo("ace-step-1.5-xl-sft", "ACE-Step 1.5 XL SFT (vocals, highest quality, slower, NVIDIA)", "built-in",
+               "The XL model tuned for the highest audio quality (the authors rate it 'very high' quality, like XL "
+               "turbo, with guidance that follows the style and lyrics more closely). 50 steps instead of 8, so about "
+               "6 times slower than XL turbo: for final versions, XL turbo for drafts. 16 GB graphics memory works with "
+               "CPU offload (used here), 20 GB without. The model (several GB) downloads on the first song.",
+               "MIT (model card of ACE-Step/acestep-v15-xl-sft)", True, 600, 16, 16,
+               "very slow on a CPU; meant for an NVIDIA card", True, "ACE-Step/acestep-v15-xl-sft",
+               "Install ACE-Step 1.5 in Settings → AI Engines; choose the CUDA variant of PyTorch."),
 ]
 
 
@@ -112,7 +120,7 @@ def rate(e: EngineInfo, m: Machine) -> dict:
             why = "" if m.vram_gb >= 12 else "8 GB is the stated minimum (with chunked decoding)."
             if dr_python() is None:
                 why = (why + " Not installed yet: Settings → AI Engines → DiffRhythm.").strip()
-    if e.id in ("ace-step-1.5", "ace-step-1.5-xl") and ace15_python() is None and status != "unavailable":
+    if e.id in ("ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft") and ace15_python() is None and status != "unavailable":
         why = (why + " Not installed yet: Settings → AI Engines → ACE-Step 1.5.").strip()
     gpu_note = ""
     if e.id == "musicgen-small" and dml_python() is not None and status != "unavailable":
