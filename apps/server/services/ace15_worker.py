@@ -34,6 +34,19 @@ def _missing_shards(model_dir: str) -> list:
         return []
     return [n for n in files if not os.path.isfile(os.path.join(model_dir, n))]
 
+
+def _fetch_from_hf(model: str, model_dir: str) -> tuple:
+    """Download (or finish downloading) a model from Hugging Face into its folder. Files that are already complete
+    are kept, so an interrupted download continues. Returns (ok, message)."""
+    try:
+        from acestep.model_downloader import SUBMODEL_REGISTRY
+        from huggingface_hub import snapshot_download
+        repo = SUBMODEL_REGISTRY.get(model, f"ACE-Step/{model}")
+        snapshot_download(repo_id=repo, local_dir=model_dir)
+        return True, f"downloaded from Hugging Face: {repo}"
+    except Exception as e:  # noqa: BLE001
+        return False, f"Hugging Face: {type(e).__name__}: {e}"
+
 def say(**kw) -> None:
     print(json.dumps(kw), flush=True)
 
@@ -87,8 +100,13 @@ def main() -> int:
             from acestep.model_downloader import ensure_dit_model, ensure_main_model, get_checkpoints_dir
             ckpt = get_checkpoints_dir()
             say(stage="load", text=f"Checking the model {model} (the first time it downloads several GB).")
-            ensure_main_model(ckpt)
-            ok, msg = ensure_dit_model(model, ckpt)
+            # Hugging Face first: ACE-Step picks ModelScope (in China) whenever a quick test connection to Google
+            # fails, and ModelScope answered "operation too frequent" (code 10013201001) here, so the XL model
+            # never finished downloading.
+            import inspect
+            hf = {"prefer_source": "huggingface"} if "prefer_source" in inspect.signature(ensure_dit_model).parameters else {}
+            ensure_main_model(ckpt, **hf)
+            ok, msg = ensure_dit_model(model, ckpt, **hf)
             print(f"[models] {model}: {msg}", flush=True)
             # ACE-Step counts a model as present as soon as its index file is there, also when the download stopped
             # before every part of the weights arrived ("No such file or directory: ...model-00001-of-00004
@@ -97,8 +115,7 @@ def main() -> int:
             if missing:
                 say(stage="load", text=f"The model {model} was not completely downloaded ({len(missing)} parts "
                                        "missing): downloading the rest (several GB, only this once).")
-                from acestep.model_downloader import download_submodel
-                ok, msg = download_submodel(model, ckpt, force=True)
+                ok, msg = _fetch_from_hf(model, os.path.join(str(ckpt), model))
                 print(f"[models] {model} again: {msg}", flush=True)
                 missing = _missing_shards(os.path.join(str(ckpt), model))
                 if not ok or missing:
