@@ -3,6 +3,13 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3111
+
+Estúdio DJ José Silva 1.0.3111, based on AI Music Studio 1.0.3.
+
+- Create music: MiniMax-Music3, songs with vocals up to 5 minutes (experimental, NVIDIA)
+- Create music: no false "Memory is full" warning while plenty of RAM is free
+
 ## 1.0.3110
 
 Estúdio DJ José Silva 1.0.3110, based on AI Music Studio 1.0.3.
