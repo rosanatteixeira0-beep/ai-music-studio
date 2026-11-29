@@ -3,6 +3,13 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3110
+
+Estúdio DJ José Silva 1.0.3110, based on AI Music Studio 1.0.3.
+
+- Create music: ACE-Step 1.5 XL SFT, the highest-quality XL model, for final versions
+- 1.0.3: cleaner problem reports (errors of the last 7 days, compact text for the GitHub issue)
+
 ## 1.0.2109
 
 Estúdio DJ José Silva 1.0.2109, based on AI Music Studio 1.0.2.
