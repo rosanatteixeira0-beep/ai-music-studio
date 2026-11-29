@@ -1242,6 +1242,15 @@ def _run_mm3_job(job_id: str, req: GenerateMusicRequest) -> None:
                     ["MiniMax-Music3 licence: music you publish must say clearly that it is machine-generated."])
 
 
+def _run_levo_job(job_id: str, req: GenerateMusicRequest) -> None:
+    """LeVo 2 (Tencent SongGeneration v2, research use only) through LeVo2.cpp."""
+    from services.music_engines import generate_levo2
+    _run_worker_job(job_id, req, "levo2", "LeVo 2", 270,
+                    lambda p, l, s, seed, wav, st, sp, pr: generate_levo2(p, l, s, seed, wav, on_stage=st,
+                                                                           on_step=sp, on_proc=pr),
+                    ["LeVo 2 licence: academic, research and education use only; no commercial use."])
+
+
 def _run_heart_job(job_id: str, req: GenerateMusicRequest) -> None:
     """HeartMuLa 3B: a whole song with vocals from lyrics and style tags (needs an NVIDIA card)."""
     from services.music_engines import generate_heartmula
@@ -1259,6 +1268,8 @@ def _run_engine_job(job_id: str, req: GenerateMusicRequest) -> None:
         return _run_mm3_job(job_id, req)
     if req.engine == "heartmula":
         return _run_heart_job(job_id, req)
+    if req.engine == "levo2":
+        return _run_levo_job(job_id, req)
     if req.engine != "ace-step":
         return _run_clip_job(job_id, req)
     job = _jobs[job_id]
@@ -1397,7 +1408,7 @@ async def generate_music(req: GenerateMusicRequest):
     if req.acapella:
         if not req.lyrics.strip():
             raise HTTPException(400, "A cappella needs lyrics: write the text that should be sung.")
-        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft", "diffrhythm", "minimax-music3", "heartmula"):
+        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft", "diffrhythm", "minimax-music3", "heartmula", "levo2"):
             raise HTTPException(400, "A cappella needs a model that can sing: choose ACE-Step, ACE-Step 1.5 or DiffRhythm.")
         req.instrumental = False
         req.negative_prompt = ", ".join(p for p in (req.negative_prompt.strip(), ACAPELLA_NEGATIVE) if p)

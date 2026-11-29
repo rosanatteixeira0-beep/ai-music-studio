@@ -161,6 +161,21 @@ export function hasHeart(): boolean {
   return existsSync(heartPython()) && existsSync(join(heartDir(), 'installed.txt'))
 }
 
+// LeVo 2 (Tencent SongGeneration v2) through LeVo2.cpp, a native C++/CUDA runtime (no Python): its Windows build is
+// made by the workflow "LeVo 2 for Windows" and attached to a release of this app; the GGUF weights come from
+// huggingface.co/ckadirt/LeVo2-GGUF. Weights: academic, research and education use only (upstream terms).
+export const LEVO_ZIP_URL = 'https://github.com/rosanatteixeira0-beep/ai-music-studio/releases/download/v1.0.3111/levo2-windows-cuda-cfd1635beb5a.zip'
+export const LEVO_FILES = { lm: 'LeVo2-v2-large-Q6_K.gguf', flow: 'LeVo2-v2-flow-Q6_K.gguf', vae: 'LeVo2-v2-vae-F16.gguf' }
+
+export function levoDir(): string {
+  return join(modelsDir(), 'levo2')
+}
+
+export function hasLevo(): boolean {
+  return existsSync(join(levoDir(), 'bin', 'levo-cli.exe')) && existsSync(join(levoDir(), 'bin', 'levo-render.exe')) &&
+    Object.values(LEVO_FILES).every((f) => existsSync(join(levoDir(), f)))
+}
+
 export function hasDr(): boolean {
   return existsSync(drPython()) && existsSync(join(drRepo(), 'infer', 'infer.py'))
 }
@@ -373,6 +388,7 @@ export async function getStatus(serverReady: boolean): Promise<EngineStatus> {
   installed.diffrhythm = hasDr()
   installed.minimax3 = hasMm3()
   installed.heartmula = hasHeart()
+  installed.levo2 = hasLevo()
   installed.singer = hasSinger()
   installed.voicechange = hasVoiceChange()
   installed.ace15 = hasAce15()
@@ -529,6 +545,37 @@ async function installMiniMax3(py: PythonCmd | null, log: (l: string) => void): 
   }
   writeFileSync(join(mm3Dir(), 'installed.txt'), MM3_DIFFUSERS + '\n')
   log('MiniMax-Music3 is installed. The model itself (many GB) downloads on the first song.')
+  return { ok: true }
+}
+
+async function installLevo2(log: (l: string) => void): Promise<{ ok: boolean; error?: string }> {
+  if (process.platform !== 'win32') return { ok: false, error: 'LeVo 2 is built here for Windows only.' }
+  if ((await nvidiaCapability()) === null) return { ok: false, error: 'LeVo 2 needs an NVIDIA graphics card (CUDA).' }
+  const d = levoDir(), bin = join(d, 'bin')
+  mkdirSync(bin, { recursive: true })
+  if (!existsSync(join(bin, 'levo-cli.exe')) || !existsSync(join(bin, 'levo-render.exe'))) {
+    log('Step 1/2: the LeVo2.cpp program for Windows (CUDA)')
+    const zip = join(tmpdir(), 'levo2-windows-cuda.zip')
+    try { await download(LEVO_ZIP_URL, zip, log) } catch (e) {
+      return { ok: false, error: `Could not download the LeVo 2 program (${(e as Error).message}).` }
+    }
+    if (await run('tar', ['-xf', zip, '-C', bin], log) !== 0) return { ok: false, error: 'Could not unpack the LeVo 2 program.' }
+    try { rmSync(zip, { force: true }) } catch { /* temp */ }
+    if (!existsSync(join(bin, 'levo-cli.exe'))) return { ok: false, error: 'The LeVo 2 program was unpacked, but levo-cli.exe is missing.' }
+  }
+  log('Step 2/2: the LeVo 2 models (large Q6_K, flow Q6_K, VAE: about 5 GB, only once)')
+  for (const f of Object.values(LEVO_FILES)) {
+    const dest = join(d, f)
+    if (existsSync(dest)) continue
+    const part = dest + '.part'                     // a stopped download never looks complete
+    try {
+      await download(`https://huggingface.co/ckadirt/LeVo2-GGUF/resolve/main/${f}`, part, log)
+      renameSync(part, dest)
+    } catch (e) {
+      return { ok: false, error: `Could not download ${f} (${(e as Error).message}). Press Install selected again to retry.` }
+    }
+  }
+  log('LeVo 2 is installed. Its weights are for academic, research and education use only.')
   return { ok: true }
 }
 
@@ -1072,6 +1119,11 @@ export async function installGroups(
     log('=== voicechange (a song sung by a built-in voice) ===')
     const r = await installVoiceChange(py, torchVariant, log)
     if (!r.ok) { failed.push('voicechange'); log(r.error ?? 'failed') }
+  }
+  if (groups.includes('levo2')) {
+    log('=== levo2 (LeVo 2: full songs, needs an NVIDIA card; research use only) ===')
+    const r = await installLevo2(log)
+    if (!r.ok) { failed.push('levo2'); log(r.error ?? 'failed') }
   }
   if (groups.includes('heartmula')) {
     log('=== heartmula (HeartMuLa 3B: full songs, needs an NVIDIA card) ===')

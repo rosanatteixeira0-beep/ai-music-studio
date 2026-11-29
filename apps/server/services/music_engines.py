@@ -78,6 +78,13 @@ ENGINES: list[EngineInfo] = [
                "Written from the project code and not yet tested on real hardware by the developer: feedback welcome.",
                "Apache-2.0 (code and weights)", True, 240, 16, 10, "not supported on a CPU by the authors", True,
                "HeartMuLa/HeartMuLa-oss-3B-happy-new-year", "Needs an NVIDIA graphics card with 10 GB or more."),
+    EngineInfo("levo2", "LeVo 2 large (vocals, up to 4:30, NVIDIA, research use only)", "built-in",
+               "Tencent's SongGeneration v2 through LeVo2.cpp (native, no Python): full songs with vocals from your "
+               "lyrics and style tags, 48 kHz stereo. The authors list Chinese, English, Spanish, Japanese and more. "
+               "LICENCE: the weights are for academic, research and education use only; commercial and production "
+               "use are prohibited. Not yet tested on real hardware by the developer: feedback welcome.",
+               "SongGeneration terms: academic, research and education use only (no commercial use)", True, 270, 16, 10,
+               "not supported on a CPU here", True, "ckadirt/LeVo2-GGUF", "Needs an NVIDIA graphics card."),
     EngineInfo("audioldm2-music", "AudioLDM 2 (music)", "built-in",
                "Music clips of about 10 s from a text description (latent diffusion). Takes LoRA training well, "
                "see the AudioLDM LoRA paper in the manual.",
@@ -137,6 +144,14 @@ def rate(e: EngineInfo, m: Machine) -> dict:
             why = "" if m.vram_gb >= 12 else "8 GB is the stated minimum (with chunked decoding)."
             if dr_python() is None:
                 why = (why + " Not installed yet: Settings → AI Engines → DiffRhythm.").strip()
+    if e.id == "levo2":
+        if not m.cuda:
+            status, why = "unavailable", "Needs an NVIDIA graphics card with CUDA."
+        else:
+            status = "ready" if m.vram_gb >= 12 else "slow"
+            why = "" if m.vram_gb >= 12 else "Less than 12 GB graphics memory: it may not fit."
+        if levo_dir() is None:
+            why = (why + " Not installed yet: Settings → AI Engines → LeVo 2.").strip()
     if e.id == "heartmula":
         if not m.cuda:
             status = "unavailable"
@@ -654,6 +669,108 @@ def generate_minimax3(prompt: str, lyrics: str, seconds: float, seed: int, wav_p
     if code != 0 or not os.path.exists(wav_path):
         err = next((l for l in reversed(tail) if l.startswith("ERROR:")), None)
         raise RuntimeError("MiniMax-Music3 failed: " + (err[6:].strip() if err else _dr_error(tail).replace("DiffRhythm", "MiniMax-Music3")))
+    with wave.open(wav_path, "rb") as w:
+        return w.getnframes() / float(w.getframerate())
+
+
+def levo_dir() -> str | None:
+    d = os.environ.get("AMS_LEVO_DIR")
+    return d if d and os.path.exists(os.path.join(d, "bin", "levo-cli.exe")) else None
+
+
+LEVO_INSTRUMENTAL = ("intro", "outro", "inst")
+
+
+def levo_lyrics(lyrics: str) -> str:
+    """LeVo 2 reads '[structure] line. line. ; [structure] ...': sections separated by ';', sentences by '.', only
+    [verse], [chorus] and [bridge] carry words; [intro|inst|outro-short|medium|long] are instrumental."""
+    import re
+    sections: list[tuple[str, list[str]]] = []
+    for line in (lyrics or "").splitlines():
+        s = line.strip()
+        m = re.fullmatch(r"\[([^\]]+)\]", s)
+        if m:
+            name = re.split(r"\s+[-–:(]\s*|\s*[-–:(]\s+", m.group(1).strip())[0].strip().lower()
+            sections.append((name, []))
+        elif s:
+            if not sections:
+                sections.append(("verse", []))
+            sections[-1][1].append(s.rstrip(".,;:!?…").replace(";", ",").replace(".", ","))
+    out = []
+    for name, lines in sections:
+        if name in ("end",):
+            continue
+        if lines:
+            tag = "chorus" if "chorus" in name else "bridge" if "bridge" in name else "verse"
+            out.append(f"[{tag}] " + ". ".join(lines) + ".")
+        else:
+            kind = next((k for k in LEVO_INSTRUMENTAL if name.startswith(k)), "inst")
+            out.append(f"[{kind}-short]" if kind != "inst" else "[inst-medium]")
+    return " ; ".join(out)
+
+
+def generate_levo2(prompt: str, lyrics: str, seconds: float, seed: int, wav_path: str, on_stage=None, on_step=None,
+                   log=print, on_proc=None) -> float:
+    """LeVo 2 through LeVo2.cpp: levo-cli makes the audio tokens, levo-render turns them into a 48 kHz WAV."""
+    import re
+    import subprocess
+    import tempfile
+    import wave
+
+    d = levo_dir()
+    if not d:
+        raise RuntimeError("LeVo 2 is not installed. Open Settings → AI Engines, tick LeVo 2 and press Install selected.")
+    text = levo_lyrics(lyrics)
+    if "[verse]" not in text and "[chorus]" not in text and "[bridge]" not in text:
+        raise RuntimeError("LeVo 2 sings your lyrics: please enter lyrics with section tags like [Verse] and [Chorus].")
+    work = tempfile.mkdtemp(prefix="ams_levo_")
+    lyr = os.path.join(work, "lyrics.txt")
+    with open(lyr, "w", encoding="utf-8") as f:
+        f.write(text)
+    tokens = os.path.join(work, "tokens.npy")
+    exe = lambda n: os.path.join(d, "bin", n)
+    model = lambda k, dflt: os.path.join(d, os.environ.get(k, dflt))
+    steps = [
+        ("Composing the song", [exe("levo-cli.exe"), "--model", model("AMS_LEVO_LM", "LeVo2-v2-large-Q6_K.gguf"),
+                                "--lyrics", lyr, "--prompt", heart_tags(prompt).replace(",", ", "),
+                                "--duration", str(int(max(10, min(seconds, 270)))), "--output", tokens,
+                                "--backend", "cuda", "--seed", str(int(seed) % (2**31)), "--progress-interval", "1"]),
+        ("Rendering the audio", [exe("levo-render.exe"), tokens, "--flow-model", model("AMS_LEVO_FLOW", "LeVo2-v2-flow-Q6_K.gguf"),
+                                 "--vae-model", model("AMS_LEVO_VAE", "LeVo2-v2-vae-F16.gguf"), "--output", wav_path,
+                                 "--backend", "cuda", "--steps", "50", "--cfg", "1.5", "--seed", str(int(seed) % (2**31)),
+                                 "--progress-interval", "1"]),
+    ]
+    bar = re.compile(r"(\d+)\s*/\s*(\d+)")
+    for text_stage, cmd in steps:
+        if on_stage:
+            on_stage("render", text_stage)
+        proc = subprocess.Popen(cmd, cwd=os.path.join(d, "bin"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace",
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if on_proc:
+            on_proc(proc)
+        tail: list[str] = []
+        assert proc.stdout is not None
+        try:
+            for line in proc.stdout:
+                line = line.strip()
+                if not line:
+                    continue
+                tail.append(line[-300:])
+                del tail[:-30]
+                log("[LeVo 2] " + line[:300])
+                m = bar.findall(line)
+                if m and on_step:
+                    done, total = m[-1]
+                    if int(total) > 0:
+                        on_step(int(done), int(total))
+        except BaseException:
+            proc.kill()
+            raise
+        if proc.wait() != 0:
+            raise RuntimeError("LeVo 2 failed: " + " | ".join(tail[-3:]))
+    if not os.path.exists(wav_path):
+        raise RuntimeError("LeVo 2 finished without writing the song.")
     with wave.open(wav_path, "rb") as w:
         return w.getnframes() / float(w.getframerate())
 
