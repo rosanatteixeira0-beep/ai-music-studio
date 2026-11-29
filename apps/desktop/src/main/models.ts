@@ -359,8 +359,13 @@ export async function moveModels(
   const probe = join(target, '.ams-write-test')
   try { writeFileSync(probe, 'x'); rmSync(probe) } catch { throw new Error('This folder is not writable.') }
 
-  const subs = Object.values(MODEL_SUBDIRS).filter((s) => dirBytes(join(oldBase, s)) > 0)
-  const total = subs.reduce((sum, s) => sum + dirBytes(join(oldBase, s)), 0)
+  // everything in the models folder moves, not only the three folders this page lists: the engines keep their
+  // programs and models there too (ace-step-1.5, diffrhythm, heartmula, levo2, soulx-singer, seed-vc, separator ...),
+  // and after the move they look for them only in the new folder
+  const subs = readdirSync(oldBase, { withFileTypes: true })
+    .filter((e) => (e.isDirectory() && dirBytes(join(oldBase, e.name)) > 0) || e.isFile())
+    .map((e) => e.name)
+  const total = subs.reduce((sum, s) => sum + (statSync(join(oldBase, s)).isFile() ? statSync(join(oldBase, s)).size : dirBytes(join(oldBase, s))), 0)
   const sameDrive = lo(parse(oldBase).root) === lo(parse(target).root)
   const targetFree = (await diskSpace(target)).free
   if (!sameDrive && targetFree < total + GB) {
@@ -394,7 +399,13 @@ export async function moveModels(
         } catch { /* fall back to copying */ }
       }
       done.push({ src, dest, how: 'copy' })
-      await copyTree(src, dest, counter, tick)
+      if (statSync(src).isFile()) {
+        copyFileSync(src, dest)
+        counter.copied += statSync(dest).size
+        tick()
+      } else {
+        await copyTree(src, dest, counter, tick)
+      }
     }
   } catch (e) {
     for (const d of done.reverse()) {       // undo: put back what was renamed, drop what was copied
