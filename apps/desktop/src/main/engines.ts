@@ -139,6 +139,28 @@ export function hasMm3(): boolean {
   return existsSync(mm3Python()) && existsSync(join(mm3Dir(), 'installed.txt'))
 }
 
+// HeartMuLa 3B (Apache 2.0): heartlib is not on PyPI, so its repository is cloned next to the models and installed
+// into its own environment (it pins numpy 2.0, transformers 4.57 and torchtune 0.4).
+export function heartDir(): string {
+  return join(app.getPath('userData'), 'engines', 'venv-heart')
+}
+
+export function heartPython(): string {
+  return join(heartDir(), 'Scripts', 'python.exe')
+}
+
+export function heartRepo(): string {
+  return join(modelsDir(), 'heartmula', 'heartlib')
+}
+
+export function heartCheckpoints(): string {
+  return join(modelsDir(), 'heartmula', 'ckpt')
+}
+
+export function hasHeart(): boolean {
+  return existsSync(heartPython()) && existsSync(join(heartDir(), 'installed.txt'))
+}
+
 export function hasDr(): boolean {
   return existsSync(drPython()) && existsSync(join(drRepo(), 'infer', 'infer.py'))
 }
@@ -350,6 +372,7 @@ export async function getStatus(serverReady: boolean): Promise<EngineStatus> {
   installed.gpuamd = hasDml()
   installed.diffrhythm = hasDr()
   installed.minimax3 = hasMm3()
+  installed.heartmula = hasHeart()
   installed.singer = hasSinger()
   installed.voicechange = hasVoiceChange()
   installed.ace15 = hasAce15()
@@ -506,6 +529,44 @@ async function installMiniMax3(py: PythonCmd | null, log: (l: string) => void): 
   }
   writeFileSync(join(mm3Dir(), 'installed.txt'), MM3_DIFFUSERS + '\n')
   log('MiniMax-Music3 is installed. The model itself (many GB) downloads on the first song.')
+  return { ok: true }
+}
+
+async function installHeartMuLa(py: PythonCmd | null, log: (l: string) => void): Promise<{ ok: boolean; error?: string }> {
+  if (!py) return { ok: false, error: 'Python 3.10 to 3.12 was not found.' }
+  if (Number(py.version.split('.')[1]) > 12) {
+    return { ok: false, error: `HeartMuLa needs Python 3.12 or older (found ${py.version}). The authors recommend Python 3.10.` }
+  }
+  const git = await capture('git', ['--version'], 8000)
+  if (git.code !== 0) return { ok: false, error: 'Git is needed once to fetch HeartMuLa. Install Git and try again.' }
+  const cap = await nvidiaCapability()
+  if (cap === null) return { ok: false, error: 'HeartMuLa needs an NVIDIA graphics card (CUDA).' }
+  if (!existsSync(join(heartRepo(), 'pyproject.toml'))) {
+    mkdirSync(join(heartRepo(), '..'), { recursive: true })
+    if (await run('git', ['clone', '--depth', '1', 'https://github.com/HeartMuLa/heartlib.git', heartRepo()], log) !== 0) {
+      return { ok: false, error: 'Could not fetch HeartMuLa from GitHub.' }
+    }
+  }
+  if (!existsSync(heartPython())) {
+    mkdirSync(join(heartDir(), '..'), { recursive: true })
+    if (await run(py.cmd, [...py.args, '-m', 'venv', heartDir()], log) !== 0) return { ok: false, error: 'Could not create the HeartMuLa environment.' }
+    await run(heartPython(), ['-m', 'pip', 'install', '--upgrade', 'pip'], log)
+  }
+  // heartlib allows PyTorch 2.4 to 2.10; RTX 50 cards (compute capability 12) need a CUDA 12.8 build
+  const tag = cap >= 10 ? 'cu128' : 'cu126'
+  const torchPkgs = ['torch==2.7.1', 'torchaudio==2.7.1', 'torchvision==0.22.1']
+  log(`HeartMuLa: PyTorch 2.7.1 with CUDA ${tag === 'cu128' ? '12.8' : '12.6'} (about 3 GB).`)
+  if (await run(heartPython(), ['-m', 'pip', 'install', ...torchPkgs, '--index-url', cudaIndexUrl(tag)], log) !== 0) {
+    return { ok: false, error: 'Installing PyTorch for HeartMuLa failed (see log).' }
+  }
+  const pins = join(heartDir(), 'torch-pins.txt')
+  writeFileSync(pins, torchPkgs.join('\n') + '\n')
+  log('HeartMuLa: heartlib and its packages.')
+  if (await run(heartPython(), ['-m', 'pip', 'install', '-c', pins, '-e', heartRepo(), 'huggingface_hub'], log) !== 0) {
+    return { ok: false, error: 'Installing the HeartMuLa packages failed (see log).' }
+  }
+  writeFileSync(join(heartDir(), 'installed.txt'), 'heartlib\n')
+  log('HeartMuLa is installed. The models (several GB) download from Hugging Face on the first song.')
   return { ok: true }
 }
 
@@ -1011,6 +1072,11 @@ export async function installGroups(
     log('=== voicechange (a song sung by a built-in voice) ===')
     const r = await installVoiceChange(py, torchVariant, log)
     if (!r.ok) { failed.push('voicechange'); log(r.error ?? 'failed') }
+  }
+  if (groups.includes('heartmula')) {
+    log('=== heartmula (HeartMuLa 3B: full songs, needs an NVIDIA card) ===')
+    const r = await installHeartMuLa(py, log)
+    if (!r.ok) { failed.push('heartmula'); log(r.error ?? 'failed') }
   }
   if (groups.includes('minimax3')) {
     log('=== minimax3 (MiniMax-Music3: full songs, needs an NVIDIA card) ===')

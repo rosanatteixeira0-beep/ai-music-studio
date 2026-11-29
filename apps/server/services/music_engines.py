@@ -71,6 +71,13 @@ ENGINES: list[EngineInfo] = [
                "content as machine-generated; over 20 million US dollars revenue needs written permission)",
                True, 300, 16, 8, "not supported on a CPU by the authors", True,
                "MiniMaxAI/MiniMax-Music3", "Needs an NVIDIA graphics card with 8 GB or more."),
+    EngineInfo("heartmula", "HeartMuLa 3B (vocals, up to 4 min, NVIDIA, experimental)", "built-in",
+               "Full songs with vocals from your lyrics and style tags, up to 4 minutes, 48 kHz. Write the style as "
+               "short comma-separated tags (genre, mood, instruments, voice). The authors list English, Chinese, "
+               "Japanese, Korean and Spanish; other languages are not listed. Apache 2.0, commercial use allowed. "
+               "Written from the project code and not yet tested on real hardware by the developer: feedback welcome.",
+               "Apache-2.0 (code and weights)", True, 240, 16, 10, "not supported on a CPU by the authors", True,
+               "HeartMuLa/HeartMuLa-oss-3B-happy-new-year", "Needs an NVIDIA graphics card with 10 GB or more."),
     EngineInfo("audioldm2-music", "AudioLDM 2 (music)", "built-in",
                "Music clips of about 10 s from a text description (latent diffusion). Takes LoRA training well, "
                "see the AudioLDM LoRA paper in the manual.",
@@ -130,6 +137,17 @@ def rate(e: EngineInfo, m: Machine) -> dict:
             why = "" if m.vram_gb >= 12 else "8 GB is the stated minimum (with chunked decoding)."
             if dr_python() is None:
                 why = (why + " Not installed yet: Settings → AI Engines → DiffRhythm.").strip()
+    if e.id == "heartmula":
+        if not m.cuda:
+            status = "unavailable"
+            why = "Needs an NVIDIA graphics card with CUDA (the authors name nothing for CPU or AMD)."
+        elif m.vram_gb < 10:
+            status, why = "unavailable", f"Needs about 10 GB graphics memory; this GPU has {m.vram_gb:g} GB."
+        else:
+            status = "ready" if m.vram_gb >= 16 else "slow"
+            why = "" if m.vram_gb >= 16 else "Below 16 GB the parts load one at a time: it fits, but is slower."
+        if heart_python() is None:
+            why = (why + " Not installed yet: Settings → AI Engines → HeartMuLa.").strip()
     if e.id == "minimax-music3":
         if not m.cuda:
             status = "unavailable"
@@ -638,6 +656,92 @@ def generate_minimax3(prompt: str, lyrics: str, seconds: float, seed: int, wav_p
         raise RuntimeError("MiniMax-Music3 failed: " + (err[6:].strip() if err else _dr_error(tail).replace("DiffRhythm", "MiniMax-Music3")))
     with wave.open(wav_path, "rb") as w:
         return w.getnframes() / float(w.getframerate())
+
+
+def heart_python() -> str | None:
+    p = os.environ.get("AMS_HEART_PYTHON")
+    return p if p and os.path.exists(p) else None
+
+
+def heart_tags(prompt: str) -> str:
+    """HeartMuLa reads style tags separated by commas without spaces ("piano,happy,wedding")."""
+    import re
+    parts = [p.strip() for p in re.split(r"[,;\n]+", prompt or "") if p.strip()]
+    return ",".join(parts) or "pop"
+
+
+def _run_worker(name: str, py: str, worker: str, request: dict, wav_path: str, on_stage=None, on_step=None,
+                log=print, on_proc=None) -> float:
+    """Run a model worker (services/*_worker.py) in its own environment: it reads a JSON request, prints
+    "STAGE <stage> <text>" lines and tqdm bars, and writes wav_path. Returns the song length in seconds."""
+    import json
+    import re
+    import subprocess
+    import tempfile
+    import wave
+
+    work = tempfile.mkdtemp(prefix="ams_worker_")
+    req_path = os.path.join(work, "request.json")
+    with open(req_path, "w", encoding="utf-8") as f:
+        json.dump(request, f)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    proc = subprocess.Popen([py, os.path.join(os.path.dirname(os.path.abspath(__file__)), worker), req_path], env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if on_proc:
+        on_proc(proc)
+    tail: list[str] = []
+    bar = re.compile(r"(\d+)/(\d+)\s*\[")
+    rendering = False
+    buf = ""
+    assert proc.stdout is not None
+    try:
+        while True:                                     # tqdm redraws its line with \r
+            ch = proc.stdout.read(1)
+            if ch == "":
+                break
+            if ch not in ("\r", "\n"):
+                buf += ch
+                continue
+            line, buf = buf.strip(), ""
+            if not line:
+                continue
+            tail.append(line[-300:])
+            del tail[:-30]
+            log(f"[{name}] " + line[:300])
+            if line.startswith("STAGE ") and on_stage:
+                _, st, tx = line.split(" ", 2)
+                rendering = st == "render"
+                on_stage(st, tx)
+            m = bar.search(line)
+            if m and on_step and rendering:
+                on_step(int(m.group(1)), int(m.group(2)))
+    except BaseException:
+        proc.kill()
+        raise
+    code = proc.wait()
+    if code != 0 or not os.path.exists(wav_path):
+        err = next((l for l in reversed(tail) if l.startswith("ERROR:")), None)
+        raise RuntimeError(f"{name} failed: " + (err[6:].strip() if err else _dr_error(tail).replace("DiffRhythm", name)))
+    with wave.open(wav_path, "rb") as w:
+        return w.getnframes() / float(w.getframerate())
+
+
+def generate_heartmula(prompt: str, lyrics: str, seconds: float, seed: int, wav_path: str, on_stage=None, on_step=None,
+                       log=print, on_proc=None, low_vram: bool = True) -> float:
+    """Run HeartMuLa 3B in its own environment. Returns the length of the written song in seconds."""
+    py = heart_python()
+    if not py:
+        raise RuntimeError("HeartMuLa is not installed. Open Settings → AI Engines, tick HeartMuLa and press Install selected.")
+    text = mm3_lyrics(lyrics)                 # plain section tags; HeartMuLa uses [Verse], [Chorus] ...
+    text = "\n".join(l[:1] + l[1:2].upper() + l[2:] if l.startswith("[") else l for l in text.splitlines())
+    if not text.strip():
+        raise RuntimeError("HeartMuLa sings your lyrics: please enter lyrics with section tags like [Verse].")
+    ckpt = os.environ.get("AMS_HEART_CKPT") or os.path.join(os.path.dirname(py), "..", "ckpt")
+    return _run_worker("HeartMuLa", py, "heart_worker.py",
+                       {"tags": heart_tags(prompt), "lyrics": text, "seconds": max(10.0, min(float(seconds), 240.0)),
+                        "out": wav_path, "ckpt": ckpt, "low_vram": low_vram, "seed": int(seed)}, wav_path,
+                       on_stage=on_stage, on_step=on_step, log=log, on_proc=on_proc)
 
 
 def dr_python() -> str | None:

@@ -42,6 +42,7 @@ The single packages can also be installed in **[[Settings]] → AI Engines**: ti
 | ACE-Step 1.5: songs with vocals, also without a graphics card | songs with vocals from your lyrics, the turbo model also on the processor (experimental) |
 | AI Instruments (MIDI-DDSP) | [[AI Instruments]]: 13 orchestral instruments play your MIDI tracks, on the processor (needs Python 3.10 or 3.11, about 1.5 GB) |
 | DiffRhythm: full songs in one go | songs with vocals, NVIDIA only (experimental) |
+| HeartMuLa 3B | songs with vocals up to 4 minutes, NVIDIA only (experimental, own environment about 4 GB, models download on the first song) |
 | MiniMax-Music3 | songs with vocals up to 5 minutes, NVIDIA only (experimental, own environment about 4 GB, model downloads on the first song) |
 | LoRA training (ACE-Step) | train your own style (NVIDIA), or build a bundle for another PC |
 | Audio → MIDI (MuScriptor) | more accurate transcription (non-commercial only) |
