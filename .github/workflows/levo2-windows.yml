@@ -1,0 +1,68 @@
+# Builds LeVo2.cpp (native C++/CUDA inference for Tencent's LeVo 2 / SongGeneration v2, github.com/ckadirt/LeVo2.cpp)
+# for Windows and attaches levo2-windows-cuda-<commit>.zip to an existing release of this app, from where Settings →
+# AI Engines → LeVo 2 downloads it. It is attached to an existing release on purpose: a release of its own would
+# show up in the in-app updater (it allows pre-releases).
+# LeVo 2 weights: academic, research and education use only (upstream SongGeneration terms).
+name: LeVo 2 for Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release (tag) to attach the zip to, e.g. v1.0.3112
+        required: true
+      levo_commit:
+        description: LeVo2.cpp commit to build
+        default: cfd1635beb5ab400b1c8780a7cfd8eb0629bcafe
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: LeVo2.cpp source
+        shell: bash
+        run: |
+          git clone https://github.com/ckadirt/LeVo2.cpp.git levo
+          cd levo
+          git checkout ${{ inputs.levo_commit }}
+          git submodule update --init --recursive --depth 1
+
+      - name: CUDA 12.8
+        uses: Jimver/cuda-toolkit@v0.2.24
+        with:
+          cuda: '12.8.0'
+          method: network
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "visual_studio_integration", "nvrtc", "nvrtc_dev"]'
+
+      - name: Build levo-cli and levo-render
+        shell: bash
+        working-directory: levo
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T cuda="$CUDA_PATH" \
+            -DGGML_CUDA=ON -DGGML_CUDA_NCCL=OFF -DLEVO_BUILD_TESTS=OFF -DBUILD_TESTING=OFF \
+            -DCMAKE_CUDA_ARCHITECTURES="75;86;89;120"
+          cmake --build build --config Release --target levo-cli levo-render -j 4
+
+      - name: Package
+        shell: bash
+        run: |
+          mkdir pkg
+          find levo/build -name '*.exe' -path '*Release*' -exec cp {} pkg/ \;
+          find levo/build -name '*.dll' -path '*Release*' -exec cp {} pkg/ \;
+          for d in cudart64_12 cublas64_12 cublasLt64_12; do cp "$CUDA_PATH/bin/$d.dll" pkg/ || true; done
+          cp levo/LICENSE pkg/LICENSE-LeVo2.cpp.txt
+          cp levo/THIRD_PARTY_NOTICES.md pkg/
+          ls -la pkg
+          test -f pkg/levo-cli.exe && test -f pkg/levo-render.exe
+          short=$(echo "${{ inputs.levo_commit }}" | cut -c1-12)
+          (cd pkg && 7z a "../levo2-windows-cuda-$short.zip" .)
+          echo "ZIP=levo2-windows-cuda-$short.zip" >> $GITHUB_ENV
+
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" "$ZIP" --clobber -R "${{ github.repository }}"
