@@ -276,7 +276,9 @@ function ProgressPanel({ job }: { job: MusicJob }): React.ReactElement {
           <span>{known !== null ? `${Math.round(known * 100)} %` : tr('Working…')}{eta !== null ? ` · ${tr('about')} ${mmss(eta)} ${tr('left')}` : ''} · {tr('Running')} {mmss(elapsed)}</span>
           {job.device && <span>{job.device}</span>}
           {usage && <span>CPU {Math.round(usage.cpu_percent)} % · {tr('RAM')} {usage.ram_used_gb}/{usage.ram_total_gb} GB</span>}
-          {usage && usage.swap_percent > 30 && <span style={{ color: 'var(--orange)' }}>{tr('Memory is full: the PC is swapping to disk, expect it to crawl.')}</span>}
+          {/* On Windows the page file is often well used while plenty of RAM is free, so swap use alone said "memory is full"
+              at 14 of 32 GB: the warning now needs the RAM to be nearly full too */}
+          {usage && usage.swap_percent > 30 && usage.ram_percent > 85 && <span style={{ color: 'var(--orange)' }}>{tr('Memory is full: the PC is swapping to disk, expect it to crawl.')}</span>}
         </div>
       </div>
       <button className="btn btn-ghost" style={{ fontSize: 11 }} title={tr("Watch downloads in Settings \u2192 Models")}
