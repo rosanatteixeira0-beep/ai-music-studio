@@ -671,7 +671,7 @@ def heart_tags(prompt: str) -> str:
 
 
 def _run_worker(name: str, py: str, worker: str, request: dict, wav_path: str, on_stage=None, on_step=None,
-                log=print, on_proc=None) -> float:
+                log=print, on_proc=None, extra_env: dict | None = None) -> float:
     """Run a model worker (services/*_worker.py) in its own environment: it reads a JSON request, prints
     "STAGE <stage> <text>" lines and tqdm bars, and writes wav_path. Returns the song length in seconds."""
     import json
@@ -684,7 +684,7 @@ def _run_worker(name: str, py: str, worker: str, request: dict, wav_path: str, o
     req_path = os.path.join(work, "request.json")
     with open(req_path, "w", encoding="utf-8") as f:
         json.dump(request, f)
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", **(extra_env or {}))
     proc = subprocess.Popen([py, os.path.join(os.path.dirname(os.path.abspath(__file__)), worker), req_path], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -741,7 +741,11 @@ def generate_heartmula(prompt: str, lyrics: str, seconds: float, seed: int, wav_
     return _run_worker("HeartMuLa", py, "heart_worker.py",
                        {"tags": heart_tags(prompt), "lyrics": text, "seconds": max(10.0, min(float(seconds), 240.0)),
                         "out": wav_path, "ckpt": ckpt, "low_vram": low_vram, "seed": int(seed)}, wav_path,
-                       on_stage=on_stage, on_step=on_step, log=log, on_proc=on_proc)
+                       on_stage=on_stage, on_step=on_step, log=log, on_proc=on_proc,
+                       # heartlib from its folder: the environment's editable install points to where it was installed,
+                       # which is no longer right after the models folder moved (Settings → Models)
+                       extra_env={"PYTHONPATH": os.path.join(os.environ["AMS_HEART_REPO"], "src")}
+                       if os.environ.get("AMS_HEART_REPO") else None)
 
 
 def dr_python() -> str | None:
