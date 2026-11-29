@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3114
+
+Estúdio DJ José Silva 1.0.3114, based on AI Music Studio 1.0.3.
+
+- MiniMax-Music3: no pinned RAM for the language model, so it fits a 16 GB card with 32 GB RAM on Windows
+
 ## 1.0.3113
 
 Estúdio DJ José Silva 1.0.3113, based on AI Music Studio 1.0.3.
