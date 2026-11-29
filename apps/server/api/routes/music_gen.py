@@ -876,7 +876,7 @@ def _run_dr_job(job_id: str, req: GenerateMusicRequest) -> None:
                         on_stage=lambda st, tx: _stage(job, st, f"{label}{tx}"),
                         on_step=lambda d, t: _stage(job, "render", f"{label}composing the song", d, t),
                         on_proc=lambda pr: _procs.__setitem__(job_id, pr))
-                    if req.singer_voice and not req.instrumental and pipe is not None and not req.preview:
+                    if req.singer_voice and not req.instrumental and not req.preview:
                         wav = _revoice(job, wav, req, label, warnings)
                     _stage(job, "finish", f"{label}saving and converting")
                     final = _finalize(wav, req, warnings if i == 0 else [])
@@ -1178,11 +1178,67 @@ def _run_ace15_job(job_id: str, req: GenerateMusicRequest) -> None:
                stage="done", stage_text="Done", step=None, step_total=None)
 
 
+def _run_mm3_job(job_id: str, req: GenerateMusicRequest) -> None:
+    """MiniMax-Music3: a whole song with vocals from lyrics and a style description (needs an NVIDIA card)."""
+    from services.music_engines import generate_minimax3
+    job = _jobs[job_id]
+    warnings: list[str] = []
+    wanted = req.duration or 120
+    if wanted > 300:
+        warnings.append("MiniMax-Music3 makes songs of up to 5 minutes; the length was shortened.")
+    if req.loras:
+        warnings.append("MiniMax-Music3 does not use LoRA styles; they were ignored.")
+    if req.source_track:
+        warnings.append("MiniMax-Music3 cannot work from a source track here; it was ignored.")
+    warnings.append("MiniMax-Music3 licence: music you publish must say clearly that it is machine-generated.")
+    total = req.songs * req.variations * req.queue
+    base_seed = req.seed if req.seed is not None else random.randint(0, 2**31 - 1)
+    out_dir = Path(tempfile.gettempdir()) / "ams_music"
+    out_dir.mkdir(exist_ok=True)
+    results: list[dict] = []
+    job["progress"] = {"done": 0, "total": total}
+    with _gen_lock:
+        job["status"] = "running"
+        job["started"] = time.time()
+        job["device"] = _device_text()
+        stop_watch = threading.Event()
+        threading.Thread(target=_watch_downloads, args=(job, stop_watch), daemon=True).start()
+        try:
+            for i in range(total):
+                seed = base_seed + i
+                wav = str(out_dir / f"song_{job_id}_{i + 1}.wav")
+                label = f"Song {i + 1} of {total}: " if total > 1 else ""
+                _stage(job, "load", f"{label}starting MiniMax-Music3")
+                try:
+                    secs = generate_minimax3(
+                        _compose_prompt(req), req.lyrics, wanted, seed, wav,
+                        on_stage=lambda st, tx: _stage(job, st, f"{label}{tx}"),
+                        on_step=lambda d, t: _stage(job, "render", f"{label}composing the song", d, t),
+                        on_proc=lambda pr: _procs.__setitem__(job_id, pr))
+                    if req.singer_voice and not req.instrumental and not req.preview:
+                        wav = _revoice(job, wav, req, label, warnings)
+                    _stage(job, "finish", f"{label}saving and converting")
+                    final = _finalize(wav, req, warnings if i == 0 else [])
+                except Exception as e:
+                    job.update(status="error", error=_short(e), warnings=warnings, results=results)
+                    return
+                results.append({"seed": seed, "duration": round(secs, 1), **_keep(final, req, seed, secs, "minimax-music3")})
+                job["progress"] = {"done": i + 1, "total": total}
+                job["results"] = list(results)
+        finally:
+            stop_watch.set()
+    job.update(status="done", engine="minimax-music3", audio_file=results[0]["audio_file"], results=results,
+               duration=results[0]["duration"], warnings=warnings, finished=time.time(),
+               stage="done", stage_text="Done", step=None, step_total=None)
+
+
 def _run_engine_job(job_id: str, req: GenerateMusicRequest) -> None:
     if req.engine in ("ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft"):
         return _run_ace15_job(job_id, req)
     if req.engine == "diffrhythm":
         return _run_dr_job(job_id, req)
+    if req.engine == "minimax-music3":
+        return _run_mm3_job(job_id, req)
     if req.engine != "ace-step":
         return _run_clip_job(job_id, req)
     job = _jobs[job_id]
@@ -1321,7 +1377,7 @@ async def generate_music(req: GenerateMusicRequest):
     if req.acapella:
         if not req.lyrics.strip():
             raise HTTPException(400, "A cappella needs lyrics: write the text that should be sung.")
-        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft", "diffrhythm"):
+        if req.engine not in ("ace-step", "ace-step-1.5", "ace-step-1.5-xl", "ace-step-1.5-xl-sft", "diffrhythm", "minimax-music3"):
             raise HTTPException(400, "A cappella needs a model that can sing: choose ACE-Step, ACE-Step 1.5 or DiffRhythm.")
         req.instrumental = False
         req.negative_prompt = ", ".join(p for p in (req.negative_prompt.strip(), ACAPELLA_NEGATIVE) if p)

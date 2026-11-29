@@ -21,7 +21,9 @@ Make songs and loops with AI on your own PC. Three modes at the top right: **Sim
 | ACE-Step 1.5 turbo (experimental) | songs with vocals from your lyrics; the small model also runs on the processor (slow, but works with 16 GB RAM) |
 | MusicGen small / medium / large | instrumentals; longer tracks are built in 30-second steps with crossfaded seams. Small runs on old PCs and on AMD/Intel graphics cards |
 | AudioLDM 2, MusicLDM | short instrumental clips (research models) |
+| ACE-Step 1.5 XL turbo / XL SFT | the larger XL model (NVIDIA): turbo (8 steps) for drafts, SFT (32 to 100 steps, about 6 times slower) for the highest quality |
 | DiffRhythm 1.2 (experimental) | songs with vocals in one step, NVIDIA 8 GB+ only |
+| MiniMax-Music3 (experimental) | songs with vocals up to 5 minutes, NVIDIA 8 GB+ only (below 22 GB slower). Style as three lines: Genre/BPM/Key, Vocals, Arrangement. Licence: commercial use with conditions (show the model name, music you publish must say it is machine-generated) |
 
 - **Compute:** automatic, graphics card or processor (for models that can use the graphics card).
 - **Precision** (ACE-Step): *automatic* uses bf16 on NVIDIA RTX 30 cards and newer and fp32 on older ones (GTX 900 / 1000 / 1600, RTX 20), which cannot compute bf16. *fp32* works on every card but needs more memory. If an older card still fails with a bf16 error, the app loads the model again in fp32 by itself.

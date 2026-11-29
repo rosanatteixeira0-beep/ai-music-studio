@@ -18,7 +18,7 @@ const muted: React.CSSProperties = { fontSize: 11, color: 'var(--text-muted)' }
 const mmss = (s: number | null): string => (s == null ? '?' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`)
 const ENGINE: Record<string, string> = {
   'ace-step': 'ACE-Step', 'musicgen-small': 'MusicGen small', 'musicgen-medium': 'MusicGen medium', 'musicgen-large': 'MusicGen large',
-  'audioldm2-music': 'AudioLDM 2', musicldm: 'MusicLDM', diffrhythm: 'DiffRhythm', 'ace-step-1.5': 'ACE-Step 1.5', 'ace-step-1.5-xl': 'ACE-Step 1.5 XL', 'ace-step-1.5-xl-sft': 'ACE-Step 1.5 XL SFT'
+  'audioldm2-music': 'AudioLDM 2', musicldm: 'MusicLDM', diffrhythm: 'DiffRhythm', 'ace-step-1.5': 'ACE-Step 1.5', 'ace-step-1.5-xl': 'ACE-Step 1.5 XL', 'ace-step-1.5-xl-sft': 'ACE-Step 1.5 XL SFT', 'minimax-music3': 'MiniMax-Music3'
 }
 
 const chip: React.CSSProperties = { fontSize: 10, padding: '1px 7px', borderRadius: 10, background: 'var(--bg-hover)', color: 'var(--text-secondary)', border: '1px solid var(--border-mid)', cursor: 'pointer' }
