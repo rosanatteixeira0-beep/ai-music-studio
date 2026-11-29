@@ -27,13 +27,22 @@ def main() -> int:
     print("STAGE load Loading the model into memory", flush=True)
     pipe.load_components(dtype=torch.bfloat16)
     if req.get("low_vram", True):
-        from diffusers.hooks import apply_group_offloading
-        # use_stream=True pins the whole language model (~17 GB) in page-locked RAM; on Windows with 32 GB that
-        # fails with "CUDA error: out of memory" (seen on an RTX 5060 Ti 16 GB). Without streams nothing is pinned:
-        # a little slower, but it fits.
-        print("STAGE load Spreading the language model between RAM and graphics card", flush=True)
-        apply_group_offloading(pipe.language_model, onload_device=torch.device("cuda"),
-                               offload_type="leaf_level", use_stream=False)
+        vram_gb = torch.cuda.get_device_properties(0).total_memory / 2**30
+        if vram_gb >= 12:
+            # The language model is a Qwen3 8B: about 16 GB in bf16, too big for a 16 GB card. Streaming it layer by
+            # layer copies all of it over PCIe for every token, which takes far too long for a song. Stored in FP8 it
+            # is about 10 GB and stays on the card; each layer is turned back into bf16 when it runs.
+            from diffusers.hooks import apply_layerwise_casting
+            print("STAGE load Storing the language model in FP8 so it fits on the graphics card", flush=True)
+            apply_layerwise_casting(pipe.language_model, storage_dtype=torch.float8_e4m3fn,
+                                    compute_dtype=torch.bfloat16, skip_modules_pattern=("lm_head", "norm", "embed"))
+        else:
+            # Below 12 GB: stream the language model layer by layer (slow). use_stream=True would pin all of it in
+            # page-locked RAM, which fails on Windows with "CUDA error: out of memory".
+            from diffusers.hooks import apply_group_offloading
+            print("STAGE load Spreading the language model between RAM and graphics card", flush=True)
+            apply_group_offloading(pipe.language_model, onload_device=torch.device("cuda"),
+                                   offload_type="leaf_level", use_stream=False)
     print("STAGE render Composing the song", flush=True)
     audio = pipe(
         prompt=req["prompt"],
