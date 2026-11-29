@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3115
+
+Estúdio DJ José Silva 1.0.3115, based on AI Music Studio 1.0.3.
+
+- MiniMax-Music3 on 12-16 GB cards: keep the language model on the card in FP8 instead of streaming it per token
+
 ## 1.0.3114
 
 Estúdio DJ José Silva 1.0.3114, based on AI Music Studio 1.0.3.
