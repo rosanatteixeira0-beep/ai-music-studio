@@ -3,6 +3,12 @@
 What changed in each version of AI Music Studio. The release workflow puts the section of the released version
 on its GitHub release page, so every version needs a `## <version>` section here before it is released.
 
+## 1.0.3113
+
+Estúdio DJ José Silva 1.0.3113, based on AI Music Studio 1.0.3.
+
+- Settings → Models: moving the models folder takes every engine's files along
+
 ## 1.0.3112
 
 Estúdio DJ José Silva 1.0.3112, based on AI Music Studio 1.0.3.
