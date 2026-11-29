@@ -55,6 +55,13 @@ Estúdio DJ José Silva 1.0.103, based on AI Music Studio 1.0.0.
 - DJ page: effects, echo/riser/stem transitions, energy curves, favourite pairs, suggestions, MCP tools
 - Add DJ page: song analysis, auto order, transitions, two-deck timeline and WAV export
 
+## 1.0.3
+
+### Improved
+
+- **Cleaner problem reports:** the errors in a report now show only the last 7 days (older ones from earlier versions are only counted, not shown), so nobody mistakes an old error for the current problem.
+- **Shorter text in the prepared GitHub issue:** the browser gets a compact report (system, engines that are installed or missing, the latest errors, the last 25 lines of the AI backend log without progress bars). The full report is still copied to the clipboard.
+
 ## 1.0.2
 
 ### New
